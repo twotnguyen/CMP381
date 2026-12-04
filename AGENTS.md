@@ -52,6 +52,7 @@ NetBeans: open `ThucHanh1/`, press F6. Ant targets (`compile`, `jar`, `run`, `cl
 - `ThucHanh1/TESTING.md` — full Bài 1 verification flow (DB, TestSuite, GUI E2E, IME caveat).
 - `CMP381.md:103-355` — Bài 1 spec; `CMP381.md:996-1041` — Bài 5.3.6 FTP exercise that reuses the Bài 1 user DB.
 - `ThucHanh3/src/thuchanh3/InetAddressHelper.java` — logic InetAddress thuần, test headless; `ThucHanh3/src/thuchanh3/ThucHanh3.java` — menu 6 demo; `ThucHanh3/README.md` — build/test commands + ma trận E2E 20 checks.
+- `ThucHanh4/src/thuchanh4/Ball.java`, `Balls.java`, `FileTWrite.java`, `FileTReader.java`, `FileSync.java` — logic luồng/đồng bộ, test headless; `ThucHanh4/README.md` — ma trận E2E 15 checks.
 
 ## Runtime/Tooling Preferences
 - JDK ≥ 21 (`javac.source=21`, `javac.target=21`, UTF-8). Home machine has JDK 24; NetBeans 25 (`C:\Program Files\NetBeans-25`) supports it. Lab Ubuntu JDK may differ — detect `javac -version`.
@@ -90,5 +91,5 @@ Windows PowerShell: same command with `;` instead of `:` in both `-cp` values.
   | `FrmMang` | Write 250 ints to `so-e2e.txt` → **Tach va ghi Mang.txt** | "So mang: 3", `Mang.txt` has 3 lines |
 
 - **IME caveat:** never drive Swing fields with `SendKeys` on the Windows home machine (Vietnamese IME rewrites Latin letters). Driver sets text directly; manual runs paste from the clipboard (`^v`) and verify the resulting file/row byte-for-byte.
-- **Result contract:** print `PASS -`/`FAIL -` per check, summary `=== GUI E2E: N pass, M fail ===`, exit `1` on any fail. Last observed on Windows JDK 24: Bài 2 = 14 pass / 0 fail, Bài 3 = 20 pass / 0 fail.
+- **Result contract:** print `PASS -`/`FAIL -` per check, summary `=== GUI E2E: N pass, M fail ===`, exit `1` on any fail. Last observed on Windows JDK 24: Bài 2 = 14 pass / 0 fail, Bài 3 = 20 pass / 0 fail, Bài 4 = 15 pass / 0 fail.
 - **Known gap:** `Chon duong dan` (modal `JFileChooser`) and physical mouse clicks are not covered by the driver; exercise those manually. `JOptionPane` is covered by the watcher: it records the message before dismissing.
