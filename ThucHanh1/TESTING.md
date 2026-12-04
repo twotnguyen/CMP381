@@ -85,6 +85,20 @@ Máy nhà có IME tiếng Việt đang bật. Tự động hóa bằng `SendKeys
 - Sau khi đăng ký, so sánh row trong DB **byte-for-byte**; nếu thấy `‚`, xóa row và làm lại bằng clipboard.
 - Khi đưa cửa sổ Java lên trước, `AppActivate(pid)` hoạt động ổn; `SetForegroundWindow` đơn lẻ có thể bị chặn khi VS Code đang có focus.
 
+### Button-level GUI E2E (15 checks)
+Áp dụng định nghĩa chung trong `../AGENTS.md`: bấm từng nút với input thật, assert dialog **và** trạng thái DB. Driver Java tạm ngoài repo (không commit), chạy trên EDT, có watcher thread tự dismiss `JOptionPane`, set field trực tiếp (không `SendKeys` vì IME), xóa user test trong `finally`.
+
+Check list / expected counts:
+- DB có dòng mẫu `nguyenvana`.
+- Menu `He thong`: `Dang ky` mở `FrmDangKyUser`; `Dang nhap` mở `FrmDangNhap`.
+- `FrmDangKyUser` → `Dang ky` với password trống → dialog `Nhap username va password!`, không INSERT.
+- Đăng ký 3 user `e2e_*` với Read/Write/Full → dialog `Dang ky User thanh cong!`, row DB đúng username/password/duongdan/quyen (`0`/`1`/`2`), field username bị xóa sau khi thành công.
+- `FrmDangNhap` → `Dang nhap`: 3 user trên → dialog `Dang nhap thanh cong!` với `Quyen: Read/Write/Full`; password sai → `Dang nhap that bai!`.
+- Nút `Thoat` của 2 form đóng form; menu `Thoat` không bấm (gọi `System.exit(0)`).
+- Sau cleanup: DB chỉ còn dòng mẫu.
+
+Kết quả Windows JDK 24 / MySQL 8.4.3 (2026-12-05): **15 pass / 0 fail**, exit `0`. Phải chạy cả headless `TestSuite` (7/7) lẫn ma trận này, rồi lặp lại trên Ubuntu lab.
+
 ## 5. Kết quả đã xác nhận trên Windows (2026-12-03)
 
 - `qltk@localhost` / MySQL `8.4.3`; DB `quanlytaikhoan` OK.

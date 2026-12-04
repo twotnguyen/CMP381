@@ -71,6 +71,18 @@ PASS - 2.1 liet ke ca tap tin va thu muc
 
 Test chạy headless, dùng thư mục tạm và dọn dẹp trong `finally`; không đụng vào dữ liệu của Bài 1.
 
+### Button-level GUI E2E (14 checks)
+Áp dụng định nghĩa chung trong `../AGENTS.md`: set field thật, `doClick()` từng nút trên EDT, watcher ghi lại message rồi tự đóng `JOptionPane`, assert dialog/textarea/file. Driver tạm ngoài repo, xóa sau khi chạy; không commit.
+
+| Form | Nút | Assert |
+|---|---|---|
+| `FrmDanhSachFile` | Liet ke (3 mục) → Loc `txt` → Liet ke với path sai | 3 mục → chỉ `a.txt`; dialog `Duong dan khong phai thu muc!`, danh sách không đổi |
+| `FrmFileIO` | Ghi/Doc nhi phan → Ghi/Doc van ban (`n=20`) | textarea 20 số, read-back khớp, file nhị phân 84 byte, file văn bản 20 dòng |
+| `FrmPhanSo` | Tao va ghi → Doc va loc | `Da ghi 20 phan so`, file tồn tại, `Doc duoc 20 phan so` + `Mau so nguyen to (` |
+| `FrmMang` | Tach va ghi Mang.txt (250 số) | `So mang: 3`, `Mang.txt` 3 dòng |
+
+Kết quả Windows JDK 24: **14 pass / 0 fail**, exit `0`. Bài chỉ xong khi cả 16 headless + 14 E2E pass trên máy hiện tại, rồi lặp lại trên Ubuntu lab. Chưa phủ: nút `Chon duong dan` (`JFileChooser`) và click chuột vật lý.
+
 ## 4. Đối chiếu giáo trình
 
 | Mục | Yêu cầu | Hiện thực |

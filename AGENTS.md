@@ -51,6 +51,7 @@ NetBeans: open `ThucHanh1/`, press F6. Ant targets (`compile`, `jar`, `run`, `cl
 - `ThucHanh1/README.md:33-69,106-183` — DB schema, setup SQL, build/test commands.
 - `ThucHanh1/TESTING.md` — full Bài 1 verification flow (DB, TestSuite, GUI E2E, IME caveat).
 - `CMP381.md:103-355` — Bài 1 spec; `CMP381.md:996-1041` — Bài 5.3.6 FTP exercise that reuses the Bài 1 user DB.
+- `ThucHanh3/src/thuchanh3/InetAddressHelper.java` — logic InetAddress thuần, test headless; `ThucHanh3/src/thuchanh3/ThucHanh3.java` — menu 6 demo; `ThucHanh3/README.md` — build/test commands + ma trận E2E 20 checks.
 
 ## Runtime/Tooling Preferences
 - JDK ≥ 21 (`javac.source=21`, `javac.target=21`, UTF-8). Home machine has JDK 24; NetBeans 25 (`C:\Program Files\NetBeans-25`) supports it. Lab Ubuntu JDK may differ — detect `javac -version`.
@@ -73,3 +74,21 @@ Windows PowerShell: same command with `;` instead of `:` in both `-cp` values.
 - Tests require a running DB and sample row `nguyenvana`. Failure paths call `JOptionPane`, which throws `HeadlessException` and masks the real SQL error.
 - Known weak spots: `TestSuite.java:46` passes on query failure (`wrong == null || !wrong.next()`); `:49-51` assumes exactly one sample row; cleanup at `:54` only runs on the success path; resources are never closed.
 - When adding tests: stay headless and deterministic, keep the output/exit-code contract and unique usernames, guarantee cleanup in `finally`, close resources, use explicit column lists / `PreparedStatement`, and externalize DB config so Windows and Ubuntu can differ. No coverage tooling exists.
+
+### Button-level GUI E2E — yêu cầu cho mọi bài
+- **Definition (keep this meaning):** "Button-level GUI E2E = không chỉ mở form cho nó hiện ra, mà bấm từng nút với dữ liệu nhập thật, rồi so sánh kết quả hiển thị và file ghi ra đĩa." Constructing/packing a form is only a smoke check; it does not exercise any `ActionListener`.
+- **Applies to every lab, not just Bài 2.** A lab is done only after its deterministic/headless checks **and** this button matrix pass on the current machine, then again on the Ubuntu lab machine. The headless suite is the fast pre-check, never a substitute. Assert the side effect appropriate to the lab: DB row/state for Bài 1, files on disk for Bài 2, endpoint/socket state for network labs. For labs without GUI, apply the same rule to every entry point (`main`, CLI, menu): real inputs, assert output and side effects.
+- **Harness:** no framework — a throwaway Java driver outside the repo, running on the EDT, sets input components (`JTextField`, `JComboBox`, ...) with real values, finds `JButton`s by label and calls `doClick()`, then reads the UI output components and the side effects. Never call `invokeAndWait` from inside the EDT. Delete the driver after the run; do not commit it.
+- **Per-lab matrix:** enumerate every button/action of every form in the lab. For each: set realistic input, click, assert the visible result **and** the state outside the UI; include at least one invalid-input path where the lab defines error handling. Use unique test names/rows and clean up in `finally`. Keep the check list and expected counts in the lab's README/TESTING.md when one exists.
+- **Ví dụ — Bài 2 (14 checks, all must PASS):**
+
+  | Form | Button flow | Assert |
+  |---|---|---|
+  | `FrmDanhSachFile` | Seed temp dir with `a.txt`, `b.dat`, `con`; enter path → **Liet ke danh sach file**; enter `txt` → click again; enter a missing path → click again | JList shows 3 entries, then only `a.txt`; bad path shows "Duong dan khong phai thu muc!" and leaves the list unchanged |
+  | `FrmFileIO` | `so-e2e.dat`, `n=20` → **Ghi file nhi phan** → **Doc file nhi phan** → **Ghi file van ban** → **Doc file van ban** | text shows 20 numbers, binary/text read-backs match what was written, binary file is 84 bytes (check before the text write overwrites it), text file has 20 lines |
+  | `FrmPhanSo` | `phanso-e2e.dat`, `n=20` → **Tao va ghi phanso.dat** → **Doc va loc mau nguyen to** | "Da ghi 20 phan so", file exists, "Doc duoc 20 phan so" + "Mau so nguyen to (" |
+  | `FrmMang` | Write 250 ints to `so-e2e.txt` → **Tach va ghi Mang.txt** | "So mang: 3", `Mang.txt` has 3 lines |
+
+- **IME caveat:** never drive Swing fields with `SendKeys` on the Windows home machine (Vietnamese IME rewrites Latin letters). Driver sets text directly; manual runs paste from the clipboard (`^v`) and verify the resulting file/row byte-for-byte.
+- **Result contract:** print `PASS -`/`FAIL -` per check, summary `=== GUI E2E: N pass, M fail ===`, exit `1` on any fail. Last observed on Windows JDK 24: Bài 2 = 14 pass / 0 fail, Bài 3 = 20 pass / 0 fail.
+- **Known gap:** `Chon duong dan` (modal `JFileChooser`) and physical mouse clicks are not covered by the driver; exercise those manually. `JOptionPane` is covered by the watcher: it records the message before dismissing.
