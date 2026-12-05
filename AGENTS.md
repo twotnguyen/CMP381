@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Overview
-CMP381 computer-networking labs. Goal: finish labs at home **ahead of the Ubuntu lab session**, so every change must run on both Windows (home) and Ubuntu (school). Only **Bài 1** is implemented (`ThucHanh1/`); Bài 2–7 are reference material in `CMP381.md` / `CMP381.pdf`. Commit `f0b1049` was pushed from the Ubuntu lab machine; README commands are Ubuntu-specific and must be adapted on Windows.
+CMP381 computer-networking labs. Goal: finish labs at home **ahead of the Ubuntu lab session**, so every change must run on both Windows (home) and Ubuntu (school). Bài 1–7 are implemented in `ThucHanh1/`–`ThucHanh7/`; `CMP381.md` / `CMP381.pdf` are the lab guide. Run the Environment preflight below before any build/test. README commands are Ubuntu-specific and must be adapted on Windows.
 
 ## Architecture & Data Flow
 - `FrmMain` menu opens `FrmDangKyUser` / `FrmDangNhap`; each button action creates a fresh `DBAccess`.
@@ -57,6 +57,26 @@ NetBeans: open `ThucHanh1/`, press F6. Ant targets (`compile`, `jar`, `run`, `cl
 - `ThucHanh7/src/thuchanh7/` — RMI fraction calculator + ATM service; `ThucHanh7/README.md` — ma trận E2E 16 checks.
 - `ThucHanh6/src/thuchanh6/` — UDP uppercase/calculator/chat/multicast/file transfer; `ThucHanh6/README.md` — ma trận E2E 34 checks.
 
+## Environment preflight (làm trước mỗi session)
+
+Mục tiêu: biết chính xác máy đang có gì, cài cái thiếu, rồi mới build/chạy/test. **Xong khi** mọi dòng "bắt buộc" trong bảng cho kết quả đúng, trong đó DB probe trả về `1`; nếu thiếu, chạy cột "Cài/fix" rồi lặp lại từ đầu. Ghi kết quả kiểm tra vào báo cáo, đừng giả định máy giống lần trước.
+
+| Công cụ | Cần cho | Check | Cài/fix nếu thiếu |
+|---|---|---|---|
+| JDK ≥ 21 | mọi bài | `javac -version` → `21.x`; `java -version` | Ubuntu: `sudo apt install openjdk-21-jdk`; Windows: cài JDK 21+ và set `JAVA_HOME` |
+| NetBeans + Ant | chạy F6, Ant targets | `snap list netbeans`; `/snap/netbeans/current/netbeans/extide/ant/bin/ant -version` | `sudo snap install netbeans --classic`. Ant đi kèm snap, **không có trên PATH** — dùng đường dẫn trên hoặc F6 |
+| MariaDB/MySQL server + client + CSDL `quanlytaikhoan` + user `qltk` + dòng mẫu | Bài 1, Bài 5.3.6 FTP auth | `systemctl is-active mariadb`; `MYSQL_PWD=qltk123 mysql -u qltk -h 127.0.0.1 -N -e "SELECT COUNT(*) FROM quanlytaikhoan.taikhoan;"` → `1` | `sudo apt install mariadb-server mariadb-client`; tạo DB/user bằng SQL trong `ThucHanh1/README.md:50-65` + `INSERT IGNORE` ở `ThucHanh1/TESTING.md:8-11` (dùng `sudo -n mysql`) |
+| `lib/mariadb-java-client-3.5.2.jar` | compile/run Bài 1 & 5 | `ls ThucHanh1/lib/mariadb-java-client-3.5.2.jar` | đã commit trong repo; clone lại nếu thiếu |
+| git, curl, unzip | clone repo, tải/giải nén tool | `command -v git curl unzip` | `sudo apt install git curl unzip` |
+| Apache + PHP 8.3 + phpMyAdmin 5.2.3 | **tuỳ** — chỉ khi cần web UI | `systemctl is-active apache2`; `php -v`; `curl -s -o /dev/null -w '%{http_code}\n' http://localhost/phpmyadmin/` → `200` | `sudo apt install apache2 libapache2-mod-php php php-mysql php-mbstring php-xml php-intl`; copy bản giải nén vào `/var/www/html/phpmyadmin` (không symlink nếu home dir `750`) và tạo `config.inc.php` với `auth_type=cookie`, `$i = 0; $i++;` → server index **1** |
+| IBus engine (`Unikey`) | cảnh báo IME khi gõ/automation | `ibus engine` | chuyển sang `ibus engine xkb:us::eng` cho GUI automation |
+
+Maven/Gradle không dùng; repo chỉ có Ant/NetBeans (`mvn` có thể có sẵn nhưng không liên quan).
+
+Trạng thái đã xác nhận trên máy Ubuntu này (2026-12-05): JDK 21.0.12, NetBeans snap 32 + Ant 1.10.17, MariaDB 10.11.14, Apache 2.4.58 + PHP 8.3.6, phpMyAdmin 5.2.3 tại port **80**, JDBC/jar OK, `TestSuite` Bài 1 = 7/7. Vẫn chạy lại checklist — cấu hình máy có thể thay đổi.
+
+Chi tiết auth/ports/khác OS: xem `Runtime/Tooling Preferences` và `ThucHanh1/TESTING.md`. DB hỏng thường biểu hiện là `ERROR 1698` hoặc `Dang nhap that bai!` dù input đúng; root **không** login được qua TCP trên máy này — dùng `qltk/qltk123` (`sudo -n mysql` chỉ để tạo schema/user).
+
 ## Runtime/Tooling Preferences
 - JDK ≥ 21 (`javac.source=21`, `javac.target=21`, UTF-8). Home machine has JDK 24; NetBeans 25 (`C:\Program Files\NetBeans-25`) supports it. Lab Ubuntu JDK may differ — detect `javac -version`.
 - No Maven/Gradle; Ant is bundled with NetBeans. The JDBC jar is committed in `lib/`, so no dependency download is needed.
@@ -68,6 +88,7 @@ NetBeans: open `ThucHanh1/`, press F6. Ant targets (`compile`, `jar`, `run`, `cl
 
 ## Testing & QA
 - **Full-pass rule:** a lab is done only after its entire test matrix passes on the machine in use, then again on the Ubuntu lab machine. Bài 1 = DB login check → 7/7 `TestSuite` → GUI E2E (register, confirm DB row, log in with that account, reject wrong password, delete test row). See `ThucHanh1/TESTING.md`. Partial checks never close a lab.
+- **Test Bài 1 bằng chuột/bàn phím thật:** invoke skill `cmp381-bai1-gui-e2e` (file `.opencode/skills/cmp381-bai1-gui-e2e/SKILL.md`) — nó chạy form thật qua `xdotool`, đối chiếu row trong MariaDB/phpMyAdmin tại từng bước và lưu ảnh chụp; dùng khi yêu cầu test lại Bài 1 hoặc kiểm chứng account vừa tạo có trong CSDL.
 - No test framework: `TestSuite.main()` prints `PASS`/`FAIL` via `check(name, boolean)` and exits `1` on failure (`TestSuite.java:14-22,57-58`). Expected output is 7 pass / 0 fail. `ant test` will not discover it (no JUnit jar, pattern `**/*Test.java`).
 - Manual run on Ubuntu:
 ```bash
