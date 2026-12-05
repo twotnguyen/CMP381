@@ -110,7 +110,7 @@ Windows PowerShell: same command with `;` instead of `:` in both `-cp` values.
   | Form | Button flow | Assert |
   |---|---|---|
   | `FrmDanhSachFile` | Seed temp dir with `a.txt`, `b.dat`, `con`; enter path → **Liet ke danh sach file**; enter `txt` → click again; enter a missing path → click again | JList shows 3 entries, then only `a.txt`; bad path shows "Duong dan khong phai thu muc!" and leaves the list unchanged |
-  | `FrmFileIO` | `so-e2e.dat`, `n=20` → **Ghi file nhi phan** → **Doc file nhi phan** → **Ghi file van ban** → **Doc file van ban** | text shows 20 numbers, binary/text read-backs match what was written, binary file is 84 bytes (check before the text write overwrites it), text file has 20 lines |
+  | `FrmFileIO` | `Test.txt`, `1234567890` → **Ghi File nhị phân** → **Đọc File nhị phân** → **Ghi File văn bản** → **Đọc File văn bản** | content field shows the string; binary file is 10 bytes (raw UTF-8, no header); text file is exactly the 10-byte UTF-8 string |
   | `FrmPhanSo` | `phanso-e2e.dat`, `n=20` → **Tao va ghi phanso.dat** → **Doc va loc mau nguyen to** | "Da ghi 20 phan so", file exists, "Doc duoc 20 phan so" + "Mau so nguyen to (" |
   | `FrmMang` | Write 250 ints to `so-e2e.txt` → **Tach va ghi Mang.txt** | "So mang: 3", `Mang.txt` has 3 lines |
 

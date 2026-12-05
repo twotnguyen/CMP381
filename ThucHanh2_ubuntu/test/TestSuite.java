@@ -11,7 +11,7 @@ import java.util.Random;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Test headless cho toan bo Bai 2: 2.1, 2.2, 2.3.1 va 2.3.2. */
+/** Test headless cho toan bo Bai 2: 2.1, 2.2, 2.3.1, 2.3.2 va 2 bai mo rong. */
 public class TestSuite {
 
     private static int soPass;
@@ -25,6 +25,7 @@ public class TestSuite {
             kiemTra22(tmp);
             kiemTra231(tmp);
             kiemTra232(tmp);
+            kiemTraMoRong(tmp);
         } finally {
             xoaTam(tmp);
         }
@@ -53,28 +54,20 @@ public class TestSuite {
     }
 
     private static void kiemTra22(Path tmp) throws IOException {
-        Path nhi = tmp.resolve("nhi.dat");
-        int[] soNhi = SoNgauNhienIO.ghiNhiPhan(nhi, 50, new Random(7));
-        check("2.2 ghi/doc nhi phan khop",
-                Arrays.equals(soNhi, SoNgauNhienIO.docNhiPhan(nhi)));
-        check("2.2 luong dinh kieu ghi 4 + 4*n byte", Files.size(nhi) == 4 + 4L * 50);
+        String chuoi = "1234567890";
+        Path nhi = tmp.resolve("chuoi.dat");
+        StringFileIO.ghiNhiPhan(nhi, chuoi);
+        check("2.2 ghi/doc nhi phan chuoi khop",
+                StringFileIO.docNhiPhan(nhi).equals(chuoi));
+        check("2.2 file nhi phan dung UTF-8 length",
+                Files.size(nhi) == chuoi.getBytes(StandardCharsets.UTF_8).length);
 
-        Path van = tmp.resolve("van.txt");
-        int[] soVan = SoNgauNhienIO.ghiVanBan(van, 50, new Random(7));
-        check("2.2 ghi/doc van ban khop",
-                Arrays.equals(soVan, SoNgauNhienIO.docVanBan(van)));
-        check("2.2 so luong n <= 0 bi tu choi", tuChoiSoLuongKhongHopLe());
-    }
-
-    private static boolean tuChoiSoLuongKhongHopLe() {
-        try {
-            SoNgauNhienIO.ghiVanBan(java.nio.file.Paths.get("khong-dung.txt"), 0, new Random(1));
-            return false;
-        } catch (IllegalArgumentException e) {
-            return true;
-        } catch (IOException e) {
-            return false;
-        }
+        Path van = tmp.resolve("chuoi.txt");
+        StringFileIO.ghiVanBan(van, chuoi);
+        check("2.2 ghi/doc van ban chuoi khop",
+                StringFileIO.docVanBan(van).equals(chuoi));
+        check("2.2 file van ban dung UTF-8",
+                Files.readString(van, StandardCharsets.UTF_8).equals(chuoi));
     }
 
     private static void kiemTra231(Path tmp) throws Exception {
@@ -125,6 +118,54 @@ public class TestSuite {
         Path rong = tmp.resolve("rong.txt");
         Files.writeString(rong, "", StandardCharsets.UTF_8);
         check("2.3.2 file rong khong tao mang", MangIO.tach(rong).isEmpty());
+    }
+
+    private static void kiemTraMoRong(Path tmp) throws IOException {
+        List<PhanSo> ds = PhanSoIO.taoNgauNhien(10, 13, new Random(11));
+        check("MR1 tao 10 phan so ngau nhien",
+                ds.size() == 10 && ds.stream().allMatch(
+                        p -> p.tu() >= 1 && p.tu() <= 13
+                                && p.mau() >= 1 && p.mau() <= 13));
+
+        List<PhanSo> loc = PhanSoIO.locMauNguyenTo(ds);
+        long soMauNguyenTo = ds.stream().filter(PhanSo::coMauNguyenTo).count();
+        check("MR1 loc dung cac phan so mau nguyen to",
+                loc.size() == soMauNguyenTo
+                        && loc.stream().allMatch(PhanSo::coMauNguyenTo));
+
+        check("MR2 nhan dien so nguyen to",
+                NguyenTo.laNguyenTo(2) && NguyenTo.laNguyenTo(3)
+                        && NguyenTo.laNguyenTo(97) && !NguyenTo.laNguyenTo(-1)
+                        && !NguyenTo.laNguyenTo(0) && !NguyenTo.laNguyenTo(1)
+                        && !NguyenTo.laNguyenTo(4) && !NguyenTo.laNguyenTo(100));
+
+        List<Integer> day = NguyenTo.trongKhoang(10, 100);
+        check("MR2 liet ke du 91 so tu 10 den 100",
+                day.size() == 91 && day.get(0) == 10 && day.get(90) == 100);
+        check("MR2 khoang mot so tra ve dung so do",
+                NguyenTo.trongKhoang(5, 5).equals(List.of(5)));
+
+        List<Integer> nguyenTo = NguyenTo.trongKhoangNguyenTo(10, 100);
+        check("MR2 loc du 21 so nguyen to trong 10..100",
+                nguyenTo.size() == 21 && nguyenTo.get(0) == 11
+                        && nguyenTo.get(20) == 97);
+
+        Path file = tmp.resolve("nguyento.txt");
+        NguyenTo.ghi(file, nguyenTo);
+        check("MR2 ghi/doc nguyento.txt khop",
+                NguyenTo.doc(file).equals(nguyenTo)
+                        && Files.readAllLines(file, StandardCharsets.UTF_8).size() == 21);
+
+        check("MR2 khoang sai bi tu choi", khoangSaiBiTuChoi());
+    }
+
+    private static boolean khoangSaiBiTuChoi() {
+        try {
+            NguyenTo.trongKhoang(100, 10);
+            return false;
+        } catch (IllegalArgumentException e) {
+            return true;
+        }
     }
 
     private static void check(String ten, boolean dung) {

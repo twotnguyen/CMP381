@@ -25,23 +25,32 @@
           <Group type="102" alignment="0" attributes="0">
               <EmptySpace max="-2" attributes="0"/>
               <Group type="103" groupAlignment="0" attributes="0">
-                  <Component id="jScrollPane1" max="32767" attributes="0"/>
                   <Group type="102" alignment="0" attributes="0">
-                      <Component id="jLabel1" min="-2" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="0" attributes="0">
+                          <Component id="lblTenFile" min="-2" max="-2" attributes="0"/>
+                          <Component id="lblChuoi" min="-2" max="-2" attributes="0"/>
+                          <Component id="lblNoiDung" min="-2" max="-2" attributes="0"/>
+                      </Group>
                       <EmptySpace max="-2" attributes="0"/>
-                      <Component id="txtFileName" min="-2" max="-2" attributes="0"/>
-                      <EmptySpace max="-2" attributes="0"/>
-                      <Component id="jLabel2" min="-2" max="-2" attributes="0"/>
-                      <EmptySpace max="-2" attributes="0"/>
-                      <Component id="txtN" min="-2" max="-2" attributes="0"/>
-                      <EmptySpace max="-2" attributes="0"/>
-                      <Component id="btnGhiNhiPhan" min="-2" max="-2" attributes="0"/>
-                      <EmptySpace max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="0" attributes="0">
+                          <Component id="txtFileName" min="-2" max="-2" attributes="0"/>
+                          <Component id="txtChuoi" min="-2" max="-2" attributes="0"/>
+                          <Component id="txtNoiDung" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                  </Group>
+                  <Group type="102" alignment="0" attributes="0">
+                      <EmptySpace max="32767" attributes="0"/>
                       <Component id="btnDocNhiPhan" min="-2" max="-2" attributes="0"/>
-                      <EmptySpace max="-2" attributes="0"/>
-                      <Component id="btnGhiVanBan" min="-2" max="-2" attributes="0"/>
-                      <EmptySpace max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="18" max="18" attributes="0"/>
+                      <Component id="btnGhiNhiPhan" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace max="32767" attributes="0"/>
+                  </Group>
+                  <Group type="102" alignment="0" attributes="0">
+                      <EmptySpace max="32767" attributes="0"/>
                       <Component id="btnDocVanBan" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="18" max="18" attributes="0"/>
+                      <Component id="btnGhiVanBan" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace max="32767" attributes="0"/>
                   </Group>
               </Group>
               <EmptySpace max="-2" attributes="0"/>
@@ -53,76 +62,87 @@
           <Group type="102" alignment="0" attributes="0">
               <EmptySpace max="-2" attributes="0"/>
               <Group type="103" groupAlignment="3" attributes="0">
-                  <Component id="jLabel1" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="lblTenFile" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="txtFileName" alignment="3" min="-2" max="-2" attributes="0"/>
-                  <Component id="jLabel2" alignment="3" min="-2" max="-2" attributes="0"/>
-                  <Component id="txtN" alignment="3" min="-2" max="-2" attributes="0"/>
-                  <Component id="btnGhiNhiPhan" alignment="3" min="-2" max="-2" attributes="0"/>
-                  <Component id="btnDocNhiPhan" alignment="3" min="-2" max="-2" attributes="0"/>
-                  <Component id="btnGhiVanBan" alignment="3" min="-2" max="-2" attributes="0"/>
-                  <Component id="btnDocVanBan" alignment="3" min="-2" max="-2" attributes="0"/>
               </Group>
               <EmptySpace max="-2" attributes="0"/>
-              <Component id="jScrollPane1" pref="200" max="32767" attributes="0"/>
+              <Group type="103" groupAlignment="3" attributes="0">
+                  <Component id="lblChuoi" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="txtChuoi" alignment="3" min="-2" max="-2" attributes="0"/>
+              </Group>
+              <EmptySpace max="-2" attributes="0"/>
+              <Group type="103" groupAlignment="3" attributes="0">
+                  <Component id="lblNoiDung" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="txtNoiDung" alignment="3" min="-2" max="-2" attributes="0"/>
+              </Group>
+              <EmptySpace min="-2" pref="20" max="20" attributes="0"/>
+              <Group type="103" groupAlignment="3" attributes="0">
+                  <Component id="btnDocNhiPhan" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="btnGhiNhiPhan" alignment="3" min="-2" max="-2" attributes="0"/>
+              </Group>
+              <EmptySpace max="-2" attributes="0"/>
+              <Group type="103" groupAlignment="3" attributes="0">
+                  <Component id="btnDocVanBan" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="btnGhiVanBan" alignment="3" min="-2" max="-2" attributes="0"/>
+              </Group>
               <EmptySpace max="-2" attributes="0"/>
           </Group>
       </Group>
     </DimensionLayout>
   </Layout>
   <SubComponents>
-    <Component class="javax.swing.JLabel" name="jLabel1">
+    <Component class="javax.swing.JLabel" name="lblTenFile">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Ten file:"/>
+        <Property name="text" type="java.lang.String" value="&lt;html&gt;&lt;b&gt;Nhập tên tập tin:&lt;/b&gt;&lt;/html&gt;"/>
       </Properties>
     </Component>
     <Component class="javax.swing.JTextField" name="txtFileName">
       <Properties>
-        <Property name="columns" type="int" value="16"/>
-        <Property name="text" type="java.lang.String" value="so.dat"/>
+        <Property name="columns" type="int" value="32"/>
+        <Property name="text" type="java.lang.String" value="Test.txt"/>
       </Properties>
     </Component>
-    <Component class="javax.swing.JLabel" name="jLabel2">
+    <Component class="javax.swing.JLabel" name="lblChuoi">
       <Properties>
-        <Property name="text" type="java.lang.String" value="So luong n:"/>
+        <Property name="text" type="java.lang.String" value="&lt;html&gt;&lt;b&gt;Nhập chuỗi&lt;/b&gt;&lt;/html&gt;"/>
       </Properties>
     </Component>
-    <Component class="javax.swing.JTextField" name="txtN">
+    <Component class="javax.swing.JTextField" name="txtChuoi">
       <Properties>
-        <Property name="columns" type="int" value="5"/>
-        <Property name="text" type="java.lang.String" value="20"/>
+        <Property name="columns" type="int" value="32"/>
+        <Property name="text" type="java.lang.String" value="1234567890"/>
       </Properties>
     </Component>
-    <Component class="javax.swing.JButton" name="btnGhiNhiPhan">
+    <Component class="javax.swing.JLabel" name="lblNoiDung">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Ghi file nhi phan"/>
+        <Property name="text" type="java.lang.String" value="&lt;html&gt;&lt;b&gt;Nội dung file&lt;/b&gt;&lt;/html&gt;"/>
+      </Properties>
+    </Component>
+    <Component class="javax.swing.JTextField" name="txtNoiDung">
+      <Properties>
+        <Property name="columns" type="int" value="36"/>
+        <Property name="editable" type="boolean" value="false"/>
       </Properties>
     </Component>
     <Component class="javax.swing.JButton" name="btnDocNhiPhan">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Doc file nhi phan"/>
+        <Property name="text" type="java.lang.String" value="Đọc File nhị phân"/>
       </Properties>
     </Component>
-    <Component class="javax.swing.JButton" name="btnGhiVanBan">
+    <Component class="javax.swing.JButton" name="btnGhiNhiPhan">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Ghi file van ban"/>
+        <Property name="text" type="java.lang.String" value="Ghi File nhị phân"/>
       </Properties>
     </Component>
     <Component class="javax.swing.JButton" name="btnDocVanBan">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Doc file van ban"/>
+        <Property name="text" type="java.lang.String" value="Đọc File văn bản"/>
       </Properties>
     </Component>
-    <Container class="javax.swing.JScrollPane" name="jScrollPane1">
-      <SubComponents>
-        <Component class="javax.swing.JTextArea" name="txtNoiDung">
-          <Properties>
-            <Property name="columns" type="int" value="20"/>
-            <Property name="rows" type="int" value="12"/>
-            <Property name="editable" type="boolean" value="false"/>
-            <Property name="lineWrap" type="boolean" value="true"/>
-          </Properties>
-        </Component>
-      </SubComponents>
-    </Container>
+    <Component class="javax.swing.JButton" name="btnGhiVanBan">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="Ghi File văn bản"/>
+      </Properties>
+    </Component>
   </SubComponents>
 </Form>

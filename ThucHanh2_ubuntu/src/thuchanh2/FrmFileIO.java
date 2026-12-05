@@ -1,21 +1,15 @@
 package thuchanh2;
 
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
+import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Random;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
-/** Bai 2.2: ghi/doc day so ngau nhien o hai che do, hien thi ket qua. */
+/** Bai 2.2: ghi/doc mot chuoi o che do nhi phan va van ban. */
 public class FrmFileIO extends JFrame {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
@@ -23,70 +17,99 @@ public class FrmFileIO extends JFrame {
     private JButton btnDocVanBan;
     private JButton btnGhiNhiPhan;
     private JButton btnGhiVanBan;
-    private JLabel jLabel1;
-    private JLabel jLabel2;
-    private JScrollPane jScrollPane1;
-    private JTextArea txtNoiDung;
+    private JLabel lblChuoi;
+    private JLabel lblNoiDung;
+    private JLabel lblTenFile;
+    private JTextField txtChuoi;
     private JTextField txtFileName;
-    private JTextField txtN;
-    private final Random random = new Random();
+    private JTextField txtNoiDung;
     // End of variables declaration//GEN-END:variables
 
     public FrmFileIO() {
         initComponents();
-        btnGhiNhiPhan.addActionListener(e -> thucThi(() -> SoNgauNhienIO.hienThi(
-                SoNgauNhienIO.ghiNhiPhan(Paths.get(txtFileName.getText().trim()),
-                        soLuong(), random))));
-        btnDocNhiPhan.addActionListener(e -> thucThi(() -> SoNgauNhienIO.hienThi(
-                SoNgauNhienIO.docNhiPhan(Paths.get(txtFileName.getText().trim())))));
-        btnGhiVanBan.addActionListener(e -> thucThi(() -> SoNgauNhienIO.hienThi(
-                SoNgauNhienIO.ghiVanBan(Paths.get(txtFileName.getText().trim()),
-                        soLuong(), random))));
-        btnDocVanBan.addActionListener(e -> thucThi(() -> SoNgauNhienIO.hienThi(
-                SoNgauNhienIO.docVanBan(Paths.get(txtFileName.getText().trim())))));
+        btnGhiNhiPhan.addActionListener(e -> ghi(true));
+        btnDocNhiPhan.addActionListener(e -> doc(true));
+        btnGhiVanBan.addActionListener(e -> ghi(false));
+        btnDocVanBan.addActionListener(e -> doc(false));
+    }
+
+    private void ghi(boolean nhiPhan) {
+        try {
+            String chuoi = txtChuoi.getText();
+            Path file = Paths.get(txtFileName.getText().trim());
+            if (nhiPhan) {
+                StringFileIO.ghiNhiPhan(file, chuoi);
+            } else {
+                StringFileIO.ghiVanBan(file, chuoi);
+            }
+            hienThi(chuoi);
+        } catch (Exception e) {
+            hienLoi(e);
+        }
+    }
+
+    private void doc(boolean nhiPhan) {
+        try {
+            Path file = Paths.get(txtFileName.getText().trim());
+            String chuoi = nhiPhan ? StringFileIO.docNhiPhan(file) : StringFileIO.docVanBan(file);
+            hienThi(chuoi);
+        } catch (Exception e) {
+            hienLoi(e);
+        }
+    }
+
+    private void hienThi(String chuoi) {
+        txtNoiDung.setText(chuoi);
+        txtNoiDung.setCaretPosition(0);
+        txtNoiDung.requestFocusInWindow();
+        txtNoiDung.selectAll();
+    }
+
+    private void hienLoi(Exception e) {
+        JOptionPane.showMessageDialog(this, e.toString(), "Loi",
+                JOptionPane.ERROR_MESSAGE);
     }
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc=" Generated Code ">//GEN-BEGIN:initComponents
     private void initComponents() {
 
-        jLabel1 = new JLabel();
+        lblTenFile = new JLabel();
         txtFileName = new JTextField();
-        jLabel2 = new JLabel();
-        txtN = new JTextField();
-        btnGhiNhiPhan = new JButton();
+        lblChuoi = new JLabel();
+        txtChuoi = new JTextField();
+        lblNoiDung = new JLabel();
+        txtNoiDung = new JTextField();
         btnDocNhiPhan = new JButton();
-        btnGhiVanBan = new JButton();
+        btnGhiNhiPhan = new JButton();
         btnDocVanBan = new JButton();
-        jScrollPane1 = new JScrollPane();
-        txtNoiDung = new JTextArea();
+        btnGhiVanBan = new JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("Bai 2.2 - Thao tac voi file");
 
-        jLabel1.setText("Ten file:");
+        lblTenFile.setText("<html><b>Nhập tên tập tin:</b></html>");
 
-        txtFileName.setText("so.dat");
-        txtFileName.setColumns(16);
+        txtFileName.setText("Test.txt");
+        txtFileName.setColumns(32);
 
-        jLabel2.setText("So luong n:");
+        lblChuoi.setText("<html><b>Nhập chuỗi</b></html>");
 
-        txtN.setText("20");
-        txtN.setColumns(5);
+        txtChuoi.setText("1234567890");
+        txtChuoi.setColumns(32);
 
-        btnGhiNhiPhan.setText("Ghi file nhi phan");
+        lblNoiDung.setText("<html><b>Nội dung file</b></html>");
 
-        btnDocNhiPhan.setText("Doc file nhi phan");
-
-        btnGhiVanBan.setText("Ghi file van ban");
-
-        btnDocVanBan.setText("Doc file van ban");
-
-        txtNoiDung.setColumns(20);
-        txtNoiDung.setRows(12);
+        txtNoiDung.setColumns(36);
         txtNoiDung.setEditable(false);
-        txtNoiDung.setLineWrap(true);
-        jScrollPane1.setViewportView(txtNoiDung);
+
+        btnDocNhiPhan.setText("Đọc File nhị phân");
+
+        btnGhiNhiPhan.setText("Ghi File nhị phân");
+
+        btnDocVanBan.setText("Đọc File văn bản");
+
+        btnGhiVanBan.setText("Ghi File văn bản");
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
@@ -95,23 +118,28 @@ public class FrmFileIO extends JFrame {
             .addGroup(layout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jScrollPane1)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(jLabel1)
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(lblTenFile, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(lblChuoi, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(lblNoiDung, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtFileName, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(jLabel2)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtN, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnGhiNhiPhan)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnDocNhiPhan)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnGhiVanBan)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnDocVanBan)))
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(txtFileName, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(txtChuoi, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(txtNoiDung, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                    .addGroup(layout.createSequentialGroup()
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                        .addComponent(btnDocNhiPhan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 18, 18)
+                        .addComponent(btnGhiNhiPhan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                        .addComponent(btnDocVanBan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 18, 18)
+                        .addComponent(btnGhiVanBan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
                 .addContainerGap())
         );
         layout.setVerticalGroup(
@@ -119,41 +147,32 @@ public class FrmFileIO extends JFrame {
             .addGroup(layout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabel1)
-                    .addComponent(txtFileName, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jLabel2)
-                    .addComponent(txtN, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnGhiNhiPhan)
-                    .addComponent(btnDocNhiPhan)
-                    .addComponent(btnGhiVanBan)
-                    .addComponent(btnDocVanBan))
+                    .addComponent(lblTenFile, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtFileName, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 200, Short.MAX_VALUE)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(lblChuoi, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtChuoi, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(lblNoiDung, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtNoiDung, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 20, 20)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(btnDocNhiPhan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(btnGhiNhiPhan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(btnDocVanBan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(btnGhiVanBan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addContainerGap())
         );
 
         pack();
-        setSize(Math.max(getWidth(), 760), 340);
+        setSize(Math.max(getWidth(), 560), 440);
         setLocationRelativeTo(null);
     }
     // </editor-fold>//GEN-END:initComponents
-
-    private int soLuong() {
-        return Integer.parseInt(txtN.getText().trim());
-    }
-
-    private void thucThi(HanhDong hanhDong) {
-        try {
-            txtNoiDung.setText(hanhDong.chay());
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, e.toString(), "Loi",
-                    JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private interface HanhDong {
-        String chay() throws Exception;
-    }
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new FrmFileIO().setVisible(true));

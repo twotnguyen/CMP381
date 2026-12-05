@@ -31,6 +31,21 @@ public final class PhanSoIO {
         return ds;
     }
 
+    public static List<PhanSo> taoNgauNhien(int n, int giaTriLonNhat, Random random) {
+        if (n <= 0) {
+            throw new IllegalArgumentException("So luong phai lon hon 0");
+        }
+        if (giaTriLonNhat < 1) {
+            throw new IllegalArgumentException("Gia tri lon nhat phai lon hon 0");
+        }
+        List<PhanSo> ds = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            ds.add(new PhanSo(1 + random.nextInt(giaTriLonNhat),
+                    1 + random.nextInt(giaTriLonNhat)));
+        }
+        return ds;
+    }
+
     public static void ghi(Path file, List<PhanSo> ds) throws IOException {
         try (ObjectOutputStream out = new ObjectOutputStream(
                 new BufferedOutputStream(Files.newOutputStream(file)))) {

@@ -1,6 +1,6 @@
 ---
 name: cmp381-bai2-gui-e2e
-description: "Run CMP381 Bài 2 button-level GUI E2E on the real Swing forms (FrmDanhSachFile, FrmFileIO, FrmPhanSo, FrmMang) using a Java EDT driver + xdotool, verify headless TestSuite and files on disk, and report evidence. Use when asked to test or re-test Bài 2, verify file I/O flows, show that generated files (phanso.dat, Mang.txt, so*.dat/txt) exist with correct content, or exercise every button of the Bài 2 forms."
+description: "Run CMP381 Bài 2 button-level GUI E2E on the real Swing forms (FrmDanhSachFile, FrmFileIO, FrmPhanSo, FrmMang, FrmPhanSoMoRong, FrmNguyenTo) using a Java EDT driver + xdotool, verify headless TestSuite and files on disk, and report evidence. Use when asked to test or re-test Bài 2, verify file I/O flows, show that generated files (phanso.dat, Mang.txt, nguyento.txt, so*.dat/txt) exist with correct content, or exercise every button of the Bài 2 forms."
 ---
 
 # Bài 2 GUI E2E — chuột/bàn phím thật + bằng chứng trên đĩa
@@ -24,7 +24,7 @@ Bài 2 không dùng CSDL, nên bằng chứng là **file trên đĩa** (nội du
    javac -encoding UTF-8 -cp build/classes -d build/test/classes test/TestSuite.java
    ```
 
-## Bước 1 — Headless TestSuite (pre-check, 16 checks)
+## Bước 1 — Headless TestSuite (pre-check, 24 checks)
 
 ```bash
 cd /home/ubuntu/CMP381/ThucHanh2_ubuntu
@@ -32,11 +32,11 @@ java -Djava.awt.headless=true -cp build/test/classes:build/classes thuchanh2.Tes
 echo "EXIT=$?"
 ```
 
-Kết quả mong đợi: `=== KET QUA: 16 pass, 0 fail ===`, exit 0. Nếu fail → dừng, sửa code trước.
+Kết quả mong đợi: `=== KET QUA: 24 pass, 0 fail ===`, exit 0. Nếu fail → dừng, sửa code trước.
 
-## Bước 2 — Button-level GUI E2E (19 checks)
+## Bước 2 — Button-level GUI E2E (34 checks)
 
-Driver tạm đặt **ngoài repo** (ví dụ `/tmp/opencode/bai2-gui-e2e/`), chạy trên EDT, set field thật, `doClick()` từng nút, đọc textarea/list + file trên đĩa. `JOptionPane` được watcher ghi lại message rồi tự đóng. Xóa driver sau khi chạy; **không commit**.
+Driver tạm đặt **ngoài repo** (ví dụ `/tmp/opencode/bai2-gui-e2e/`), chạy trên EDT, set field thật, `doClick()` từng nút, đọc textarea/list + file trên đĩa. `JOptionPane` được watcher ghi lại message rồi tự đóng. Xóa driver tạm sau khi chạy; driver mở rộng `GuiE2EMR.java` là tài nguyên của skill, không copy vào project.
 
 Ma trận:
 
@@ -45,15 +45,19 @@ Ma trận:
 | `FrmDanhSachFile` | Liet ke (path hợp lệ) | JList 3 mục (`a.txt`, `b.dat`, `con`) |
 | `FrmDanhSachFile` | Loc `txt` → Liet ke | JList chỉ `a.txt` |
 | `FrmDanhSachFile` | path sai → Liet ke | dialog `Duong dan khong phai thu muc!`, danh sách không đổi |
-| `FrmFileIO` | Ghi file nhi phan (`n=20`) | textarea 20 số; file nhị phân 84 byte |
-| `FrmFileIO` | Doc file nhi phan | read-back khớp đã ghi |
-| `FrmFileIO` | Ghi file van ban | file văn bản 20 dòng; textarea khớp |
-| `FrmFileIO` | Doc file van ban | read-back khớp |
+| `FrmFileIO` | Ghi nhị phân chuỗi `1234567890` | ô nội dung đúng chuỗi; file nhị phân 10 byte |
+| `FrmFileIO` | Xóa ô nội dung → Đọc nhị phân | read-back khớp đã ghi |
+| `FrmFileIO` | Ghi văn bản | file đúng chuỗi UTF-8; ô nội dung khớp |
+| `FrmFileIO` | Xóa ô nội dung → Đọc văn bản | read-back khớp đã ghi |
 | `FrmPhanSo` | Tao va ghi phanso.dat (`n=20`) | `Da ghi 20 phan so`; file tồn tại; 20 phân số |
 | `FrmPhanSo` | Doc va loc mau nguyen to | `Doc duoc 20 phan so` + `Mau so nguyen to (` + chỉ phân số mẫu nguyên tố |
 | `FrmMang` | Tach va ghi Mang.txt (250 số) | `So mang: 3`; `Mang.txt` 3 dòng (100/100/50) |
+| `FrmPhanSoMoRong` | Action trước Hiển Thị; Hiển Thị; Action | dialog `Hay bam Hien Thi truoc!`; 10 dòng `tu/mau`; kết quả lọc khớp mẫu nguyên tố |
+| `FrmNguyenTo` | List 10..100; Lưu; Đọc file khác; Reset; List khoảng sai | 91 số; `nguyento.txt` 21 dòng; đọc đúng file khác; field về mặc định; dialog lỗi khoảng |
 
-Mã driver (lưu vào `/tmp/opencode/bai2-gui-e2e/GuiE2E.java`):
+15 check của 2 form mở rộng dùng driver `GuiE2EMR.java` đi kèm skill (cùng thư mục với `SKILL.md`). Compile/run giống driver chính, thay class `GuiE2E` bằng `GuiE2EMR`; kết quả mong đợi `=== GUI E2E MR: 15 pass, 0 fail ===`.
+
+Mã driver cho 4 form gốc (lưu vào `/tmp/opencode/bai2-gui-e2e/GuiE2E.java`):
 
 ```java
 import java.awt.Component;
@@ -89,7 +93,7 @@ import thuchanh2.FrmPhanSo;
 import thuchanh2.MangIO;
 import thuchanh2.PhanSo;
 import thuchanh2.PhanSoIO;
-import thuchanh2.SoNgauNhienIO;
+import thuchanh2.StringFileIO;
 
 public class GuiE2E {
     private static int pass, fail;
@@ -111,10 +115,6 @@ public class GuiE2E {
         finally {
             running = false;
             xoa(data);
-            Files.deleteIfExists(base.resolve("Mang.txt"));
-            Files.deleteIfExists(base.resolve("so-e2e.dat"));
-            Files.deleteIfExists(base.resolve("phanso-e2e.dat"));
-            Files.deleteIfExists(base.resolve("so-e2e.txt"));
         }
         System.out.println("=== GUI E2E: " + pass + " pass, " + fail + " fail ===");
         if (fail > 0) System.exit(1);
@@ -146,25 +146,31 @@ public class GuiE2E {
         FrmFileIO f = hien(new FrmFileIO());
         try {
             JTextField txtFile = field(f, "txtFileName");
-            JTextField txtN = field(f, "txtN");
-            JTextArea area = field(f, "txtNoiDung");
-            Path file = base.resolve("so-e2e.dat");
-            dat(txtFile, file.toString()); dat(txtN, "20");
-            bam(nut(f.getContentPane(), "Ghi file nhi phan"));
-            String sauGhiNhiPhan = chu(area);
-            int[] soNhiPhan = SoNgauNhienIO.docNhiPhan(file);
-            check("2.2 ghi nhi phan hien 20 so",
-                    soNhiPhan.length == 20 && sauGhiNhiPhan.equals(Arrays.toString(soNhiPhan)));
-            check("2.2 file nhi phan dung 84 byte", Files.size(file) == 84);
-            bam(nut(f.getContentPane(), "Doc file nhi phan"));
-            check("2.2 doc nhi phan khop da ghi", chu(area).equals(sauGhiNhiPhan));
-            bam(nut(f.getContentPane(), "Ghi file van ban"));
-            List<String> dong = Files.readAllLines(file, StandardCharsets.UTF_8);
-            int[] soVanBan = SoNgauNhienIO.docVanBan(file);
-            check("2.2 file van ban co 20 dong", dong.size() == 20);
-            check("2.2 ghi van ban hien dung day so", chu(area).equals(Arrays.toString(soVanBan)));
-            bam(nut(f.getContentPane(), "Doc file van ban"));
-            check("2.2 doc van ban khop da ghi", chu(area).equals(Arrays.toString(soVanBan)));
+            JTextField txtChuoi = field(f, "txtChuoi");
+            JTextField txtNoiDung = field(f, "txtNoiDung");
+            Path fileNhi = base.resolve("chuoi-e2e.dat");
+            Path fileVan = base.resolve("chuoi-e2e.txt");
+            String chuoi = "1234567890";
+            dat(txtFile, fileNhi.toString());
+            dat(txtChuoi, chuoi);
+
+            bam(nut(f.getContentPane(), "Ghi File nhị phân"));
+            check("2.2 ghi nhi phan hien dung chuoi", chu(txtNoiDung).equals(chuoi));
+            check("2.2 file nhi phan dung 10 byte", Files.size(fileNhi) == 10);
+
+            dat(txtNoiDung, "");
+            bam(nut(f.getContentPane(), "Đọc File nhị phân"));
+            check("2.2 doc nhi phan khop da ghi", chu(txtNoiDung).equals(chuoi));
+
+            dat(txtFile, fileVan.toString());
+            bam(nut(f.getContentPane(), "Ghi File văn bản"));
+            check("2.2 file van ban dung chuoi",
+                    Files.readString(fileVan, StandardCharsets.UTF_8).equals(chuoi));
+            check("2.2 ghi van ban hien dung chuoi", chu(txtNoiDung).equals(chuoi));
+
+            dat(txtNoiDung, "");
+            bam(nut(f.getContentPane(), "Đọc File văn bản"));
+            check("2.2 doc van ban khop da ghi", chu(txtNoiDung).equals(chuoi));
         } finally { dong(f); }
     }
 
@@ -296,6 +302,7 @@ public class GuiE2E {
         }
     }
 }
+
 ```
 
 Chạy driver:
@@ -343,7 +350,7 @@ Lặp tương tự cho form 2.2 / 2.3.1 / 2.3.2: mở từ menu (nút 2.2 tại 
 
 ## Completion criteria
 
-**Xong khi**: 16 headless PASS + 19 GUI E2E PASS, exit 0; cửa sổ `JFileChooser` mở/đóng được bằng chuột thật; có ảnh chụp cho ít nhất form 2.1 (list sau khi chọn thư mục) và file sinh ra kiểm tra bằng CLI (`ls -l`, `wc -l`, `xxd`/`od`); IBus đã về `Unikey` (hoặc ghi rõ trạng thái).
+**Xong khi**: 24 headless PASS + 34 GUI E2E PASS (19 form gốc + 15 form mở rộng), exit 0; cửa sổ `JFileChooser` mở/đóng được bằng chuột thật; có ảnh chụp cho ít nhất form 2.1 (list sau khi chọn thư mục) và file sinh ra kiểm tra bằng CLI (`ls -l`, `wc -c`/`wc -l`, `xxd`/`od`); IBus đã về `Unikey` (hoặc ghi rõ trạng thái).
 
 Báo cáo: bảng `Form | Nút | Kết quả UI | File trên đĩa`, đường dẫn ảnh, exit code. Không để lại driver trong repo; xoá `/tmp/opencode/bai2-gui-e2e` và `/tmp/opencode/bai2-e2e-run` sau khi xong.
 
@@ -353,7 +360,7 @@ Báo cáo: bảng `Form | Nút | Kết quả UI | File trên đĩa`, đường d
 - `xclip`/IME: driver set text trực tiếp (không qua SendKeys) để tránh IME viết lại chữ Latin.
 - Window id đổi mỗi lần launch; không hardcode hex.
 - `JOptionPane` watcher ghi message **trước khi** dispose; đọc `dialogHienTai()` ngay sau `bam()`.
-- `n <= 0` bị từ chối trong `SoNgauNhienIO` (validate trước khi ghi).
+- Chế độ nhị phân ghi raw byte UTF-8 (không dùng `writeUTF`), nên mở file bằng editor vẫn thấy đúng chuỗi; file văn bản cũng không thêm newline để đọc lại khớp.
 - `MangIO` bỏ qua số không parse được, dừng khi đủ 100 phần tử/mảng.
 - `phanso.dat` dùng `ObjectOutputStream`/`ObjectInputStream` → cần `serialVersionUID` trong `PhanSo`.
 - `JFileChooser` ở chế độ `DIRECTORIES_ONLY`: gõ path rồi bấm Open sẽ **đi vào** thư mục; cần bấm Open lần nữa (tên trống) để chọn thư mục hiện tại.
