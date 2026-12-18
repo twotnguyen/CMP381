@@ -24,7 +24,7 @@ java -Djava.awt.headless=true -cp build/test/classes:build/classes thuchanh3.Tes
 java -cp build/classes thuchanh3.ThucHanh3        # chạy GUI
 ```
 
-Kỳ vọng: `=== KET QUA: 25 pass, 0 fail ===`, exit code 0.
+Kỳ vọng: `=== KET QUA: 41 pass, 0 fail ===`, exit code 0. (Trên máy mà IP cục bộ là loopback, ca "IP của chinh may la Localhost" bị SKIP nên tổng là 40 pass.)
 
 Test chỉ dùng IP literal và `127.0.0.1`/`localhost`, không phụ thuộc DNS. Các bài hỏi tên miền thật (`www.google.com`, `yahoomail.com`) cần Internet và kiểm tra bằng tay trên GUI.
 

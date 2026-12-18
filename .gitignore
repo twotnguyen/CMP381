@@ -1,2 +1,6 @@
-/ThucHanh3/nbproject/private/
-/ThucHanh3/build/
+**/nbproject/private/
+**/build/
+**/dist/
+.DS_Store
+__MACOSX/
+*.zip

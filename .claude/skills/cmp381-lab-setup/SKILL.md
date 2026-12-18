@@ -30,7 +30,7 @@ Quy tắc đặt tên:
 Tạo `ThucHanhN/` với:
 - `nbproject/` (copy từ `ThucHanh3/nbproject/`, đổi tên project và `main.class`), `build.xml`, `manifest.mf`.
 - `nbproject/project.properties`: `javac.source=21`, `javac.target=21`, `source.encoding=UTF-8`, `main.class=thuchanhN.ThucHanhN`. **Không** để giá trị 27.
-- `.gitignore` trong project: `build/`, `dist/`.
+- `.gitignore` trong project: `build/`, `dist/`, `nbproject/private/`, `.DS_Store` (và `.gitignore` gốc của repo dùng pattern toàn cục `**/nbproject/private/`, `**/build/`, `**/dist/`, `.DS_Store`).
 - `src/thuchanhN/`, `test/TestSuite.java`, `README.md`.
 
 Không copy `nbproject/private/` — đây là file cá nhân NetBeans và đã bị ignore.
