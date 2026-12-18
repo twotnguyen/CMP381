@@ -58,6 +58,12 @@ public class ChatPeer implements AutoCloseable {
     }
 
     public void gui(String noiDung, String host, int cong) throws IOException {
+        if (host == null || host.isBlank()) {
+            throw new IOException("địa chỉ máy bạn không hợp lệ");
+        }
+        if (cong < 1 || cong > 65535) {
+            throw new IOException("cổng không hợp lệ");
+        }
         byte[] duLieu = noiDung.getBytes(StandardCharsets.UTF_8);
         socket.send(new DatagramPacket(duLieu, duLieu.length,
                 InetAddress.getByName(host), cong));

@@ -27,7 +27,8 @@ public final class SocketInfo {
                     .append(':')
                     .append(socket.getLocalPort())
                     .append('\n');
-            ketQua.append("Trạng thái: đang mở và chờ kết nối");
+            // Socket chi mo tam trong try-with-resources de doc so cong, da dong khi tra ve.
+            ketQua.append("Trạng thái: socket tạm đã đóng sau khi đọc thông tin");
         } catch (IOException e) {
             ketQua.append("Socket cục bộ: không mở được");
         }

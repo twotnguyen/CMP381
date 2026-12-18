@@ -13,6 +13,12 @@ public final class UdpClient {
     }
 
     public static String gui(String host, int cong, String yeuCau, int timeoutMs) throws IOException {
+        if (host == null || host.isBlank()) {
+            throw new IOException("địa chỉ server không hợp lệ");
+        }
+        if (cong < 1 || cong > 65535) {
+            throw new IOException("cổng không hợp lệ");
+        }
         try (DatagramSocket socket = new DatagramSocket()) {
             socket.setSoTimeout(timeoutMs);
             byte[] duLieu = yeuCau.getBytes(StandardCharsets.UTF_8);

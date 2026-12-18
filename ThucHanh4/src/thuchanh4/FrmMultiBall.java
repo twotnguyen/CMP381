@@ -36,20 +36,19 @@ public class FrmMultiBall extends javax.swing.JInternalFrame {
             txtTrangThai.setText("Số banh không hợp lệ");
             return;
         }
-        if (balls != null) {
-            balls.dung();
+        // Moi lan bam Start la them soBanh banh moi, cac banh dang chay van chay tiep.
+        if (balls == null) {
+            balls = new Balls(400, 250);
+            balls.setBackground(new Color(240, 240, 240));
+            khung.add(balls, BorderLayout.CENTER);
         }
-        khung.removeAll();
-        balls = new Balls(400, 250);
-        balls.setBackground(new Color(240, 240, 240));
         for (int i = 0; i < soBanh; i++) {
             balls.them();
         }
-        khung.add(balls, BorderLayout.CENTER);
         balls.batDau();
         khung.revalidate();
         khung.repaint();
-        txtTrangThai.setText("Đã khởi động " + soBanh + " banh");
+        txtTrangThai.setText("Đã khởi động " + balls.soBanh() + " banh");
     }
 
     private void dung() {

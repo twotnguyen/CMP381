@@ -21,7 +21,8 @@ public final class PhepTinh {
                 case "+" -> Integer.toString(a + b);
                 case "-" -> Integer.toString(a - b);
                 case "*" -> Integer.toString(a * b);
-                case "/" -> b == 0 ? "Lỗi: chia cho 0" : Integer.toString(a / b);
+                // Giong code mau trong sach: phep chia tra ve so thuc (float).
+                case "/" -> b == 0 ? "Lỗi: chia cho 0" : Float.toString((float) a / b);
                 default -> "Lỗi: phép toán không hợp lệ";
             };
         } catch (NumberFormatException e) {

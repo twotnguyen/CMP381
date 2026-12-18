@@ -1,12 +1,9 @@
 package thuchanh4;
 
-import java.util.ArrayList;
-import java.util.List;
-
-/** Bai 4.2.1: moi lan bam Start tao them mot banh chay tren luong rieng. */
+/** Bai 4.2.1: SingleThread - chi mot banh va mot luong chay tai mot thoi diem. */
 public class FrmSingleBall extends javax.swing.JInternalFrame {
 
-    private final List<Ball> cacBanh = new ArrayList<>();
+    private Ball banh;
 
     public FrmSingleBall() {
         initComponents();
@@ -18,35 +15,40 @@ public class FrmSingleBall extends javax.swing.JInternalFrame {
 
     @Override
     public void dispose() {
-        for (Ball b : cacBanh) {
-            b.dung();
+        if (banh != null) {
+            banh.dung();
         }
         super.dispose();
     }
 
     private void batDau() {
+        if (banh != null) {
+            // Dang co banh: bam Start lai khong tao them banh/luong thu hai.
+            txtTrangThai.setText("Đã khởi động 1 banh");
+            return;
+        }
         int chieuRong = san.getWidth() > 0 ? san.getWidth() : 400;
         int chieuCao = san.getHeight() > 0 ? san.getHeight() : 260;
-        Ball b = new Ball(10, 10, 3, 2, chieuRong, chieuCao, 20);
-        san.add(b);
-        cacBanh.add(b);
-        b.batDau();
-        txtTrangThai.setText("Đã khởi động " + cacBanh.size() + " banh");
+        banh = new Ball(10, 10, 3, 2, chieuRong, chieuCao, 20);
+        san.add(banh);
+        banh.batDau();
+        txtTrangThai.setText("Đã khởi động 1 banh");
     }
 
     private void dung() {
-        int n = cacBanh.size();
-        for (Ball b : cacBanh) {
-            b.dung();
+        if (banh == null) {
+            txtTrangThai.setText("Đã dừng 0 banh");
+            return;
         }
-        cacBanh.clear();
-        san.removeAll();
+        banh.dung();
+        san.remove(banh);
+        banh = null;
         san.repaint();
-        txtTrangThai.setText("Đã dừng " + n + " banh");
+        txtTrangThai.setText("Đã dừng 1 banh");
     }
 
     public int soBanh() {
-        return cacBanh.size();
+        return banh == null ? 0 : 1;
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

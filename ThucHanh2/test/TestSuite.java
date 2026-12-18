@@ -113,6 +113,7 @@ public class TestSuite {
         check("2.3.2 tach thanh cac mang 100/100/50",
                 cacMang.size() == 3 && cacMang.get(0).length == 100
                         && cacMang.get(1).length == 100 && cacMang.get(2).length == 50
+                        && cacMang.get(0)[0] == 1 && cacMang.get(1)[0] == 101
                         && cacMang.get(2)[0] == 201 && cacMang.get(2)[49] == 250);
 
         Path mang = tmp.resolve("Mang.txt");
@@ -121,11 +122,18 @@ public class TestSuite {
         check("2.3.2 Mang.txt co dung 3 dong", dong.size() == 3);
         check("2.3.2 noi dung Mang.txt khop cac mang",
                 dong.get(0).equals(Arrays.toString(cacMang.get(0)))
+                        && dong.get(1).equals(Arrays.toString(cacMang.get(1)))
                         && dong.get(2).equals(Arrays.toString(cacMang.get(2))));
 
         Path rong = tmp.resolve("rong.txt");
         Files.writeString(rong, "", StandardCharsets.UTF_8);
         check("2.3.2 file rong khong tao mang", MangIO.tach(rong).isEmpty());
+
+        Path dauPhay = tmp.resolve("dauphay.txt");
+        Files.writeString(dauPhay, ",1;2, 3;", StandardCharsets.UTF_8);
+        List<int[]> mangDauPhay = MangIO.tach(dauPhay);
+        check("2.3.2 dau phan cach o dau/cuoi duoc bo qua",
+                mangDauPhay.size() == 1 && Arrays.equals(mangDauPhay.get(0), new int[] {1, 2, 3}));
     }
 
     /** Khoi tao tung form trong headless: bat loi som neu .form/.java lech nhau. */

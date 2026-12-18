@@ -18,7 +18,7 @@ javac -encoding UTF-8 -cp build/classes -d build/test/classes test/TestSuite.jav
 java -Djava.awt.headless=true -cp build/test/classes:build/classes thuchanh7.TestSuite
 ```
 
-Kỳ vọng: `=== KET QUA: 24 pass, 0 fail ===`, exit code 0. Trên Windows dùng `;` thay `:` trong `-cp`.
+Kỳ vọng: `=== KET QUA: 30 pass, 0 fail ===`, exit code 0. Trên Windows dùng `;` thay `:` trong `-cp`.
 
 Chạy máy chủ RMI và giao diện (2 terminal):
 
@@ -47,9 +47,10 @@ Sai khác có chủ ý so với code mẫu/hướng dẫn trong sách:
 
 ## Kiểm thử đã làm
 
-- Headless `TestSuite`: 24 pass — 7 kiểm tra logic trực tiếp (phân số, tràn số, ATM với đồng hồ cố định), khởi động `ServerRmi` thật trên cổng 0, gọi đủ các phương thức RMI qua `127.0.0.1` (13 kiểm tra), kiểm tra đóng máy chủ ngừng registry và dịch vụ, cộng 2 kiểm tra khởi tạo form. Chạy trên macOS JDK 25.
+- Headless `TestSuite`: 30 pass — 13 kiểm tra logic trực tiếp (phân số, tràn số, ATM với đồng hồ cố định; bổ sung thiếu thông tin, lãi suất ngoài 0..100, biên 0/100, gửi/rút 0 hoặc âm, rút vượt số dư không đổi số dư/lịch sử), khởi động `ServerRmi` thật trên cổng 0, 14 kiểm tra gọi RMI qua `127.0.0.1`, 1 kiểm tra đóng máy chủ ngừng registry và dịch vụ, cộng 2 kiểm tra khởi tạo form. Chạy trên macOS JDK 25.
 - GUI E2E driver tạm (không commit): 17 pass — mở 2 form qua menu, gọi RMI thật tới `ServerRmi` cổng ephemeral: cộng số nguyên, cộng phân số, mẫu 0, thêm/tìm/gửi/rút/lịch sử, sai mật khẩu, rút vượt số dư, tắt server báo mất kết nối, các nút Thoát đóng form. Chi tiết ở `TEST_CASES.md`.
 - Render PNG 2 form đã xem bố cục.
-- Thử bằng Orca CUA trên app thật + `ServerRmi 2099`: mở form 7.2.1 bằng drag menu, nhập `2099`, `28`, `-9` (CmdOrCtrl+A + `paste-text`, vì `type-text`/`set-value` không tiện với text field Java), bấm **Cộng số nguyên** → kết quả `19`; cộng phân số `3/4 + 1/6` → `11/12`; mở form 7.2.2, thêm người dùng `An` (CMND 999, lãi suất 2) → `Đã thêm | An | CMND: 999 | Số dư: 0 VND | Lãi suất: 2%`, gửi 100 VND → `Số dư: 100 VND`, xem lịch sử → `Số giao dịch: 1`; đóng app và server sạch.
+- DSH CUA (macOS, 19/12/2026) trên app thật + `ServerRmi 2099`: mở 7.2.1, nhập 28 và -9 → **Cộng số nguyên** = `19`; nhập 3/4 và 1/6 → **Cộng phân số** = `11/12`; mẫu B=0 → `Mẫu số phải khác 0.`. Mở 7.2.2: thêm `An` (pass 123, CMND 999, lãi suất 2) → `Đã thêm | An | CMND: 999 | Số dư: 0 VND | Lãi suất: 2%`; gửi 100 → `Đã gửi tiền | Số dư: 100 VND`; rút 40 → `Đã rút tiền | Số dư: 60 VND`; rút 999 → `Số dư không đủ.`; lịch sử → `Số giao dịch: 2` + 2 dòng UTC đúng thứ tự; tìm người dùng → `An | CMND: 999 | Số dư: 60 VND | Lãi suất: 2%`; mật khẩu sai → `Tên hoặc mật khẩu không đúng.`; sửa lại đúng → tìm thấy. Chi tiết ở `TEST_CASES.md`.
+- Thử bằng Orca CUA (trước đây): cùng luồng 7.2.1/7.2.2 — lịch sử, không thay cho lần chạy DSH CUA ở trên.
 
 Chưa kiểm chứng: kết nối RMI giữa hai máy khác nhau trong LAN (đã thử loopback `127.0.0.1`), build Ant, chạy trên Ubuntu/Windows.

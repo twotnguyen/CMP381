@@ -26,6 +26,9 @@ public final class MangIO {
         int[] boDem = new int[KICH_THUOC_TOI_DA];
         int soLuong = 0;
         for (String token : noiDung.split("[\\s,;]+")) {
+            if (token.isEmpty()) {
+                continue;
+            }
             try {
                 boDem[soLuong++] = Integer.parseInt(token);
             } catch (NumberFormatException e) {

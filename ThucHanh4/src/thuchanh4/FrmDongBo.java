@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 
 /** Bai 4.3.3: 3 luong ghi va 1 luong doc cung dongbo.txt, khoa theo tung dong. */
@@ -39,12 +41,21 @@ public class FrmDongBo extends javax.swing.JInternalFrame {
             FileSync sync = new FileSync();
             AtomicBoolean vietXong = new AtomicBoolean(false);
             AtomicBoolean coDongLoi = new AtomicBoolean(false);
+            AtomicLong soDongDoc = new AtomicLong();
+            AtomicReference<RuntimeException> loiGhi = new AtomicReference<>();
             Thread docThread = new Thread(() -> {
-                while (!vietXong.get()) {
+                while (true) {
+                    // Doc co truoc snapshot: neu co da bat thi snapshot nay bat dau sau
+                    // khi writer join xong nen chac chan thay du file cuoi cung.
+                    boolean daVietXong = vietXong.get();
                     for (String s : sync.doc(file)) {
+                        soDongDoc.incrementAndGet();
                         if (!s.matches("w[0-2]-[0-9]+")) {
                             coDongLoi.set(true);
                         }
+                    }
+                    if (daVietXong) {
+                        break;
                     }
                     try {
                         Thread.sleep(5);
@@ -59,7 +70,13 @@ public class FrmDongBo extends javax.swing.JInternalFrame {
                 Thread[] threads = new Thread[3];
                 for (int i = 0; i < 3; i++) {
                     String tienTo = "w" + i;
-                    threads[i] = new Thread(() -> sync.ghi(file, tienTo, SO_DONG_MOI_LUONG), "SyncWriter-" + tienTo);
+                    threads[i] = new Thread(() -> {
+                        try {
+                            sync.ghi(file, tienTo, SO_DONG_MOI_LUONG);
+                        } catch (RuntimeException e) {
+                            loiGhi.compareAndSet(null, e);
+                        }
+                    }, "SyncWriter-" + tienTo);
                     threads[i].start();
                 }
                 for (Thread t : threads) {
@@ -68,9 +85,16 @@ public class FrmDongBo extends javax.swing.JInternalFrame {
                 vietXong.set(true);
                 docThread.join();
                 List<String> cuoi = sync.doc(file);
-                String thongBao = coDongLoi.get()
-                        ? "Lỗi: đọc trúng dòng chưa hoàn chỉnh"
-                        : "Đã ghi " + cuoi.size() + " dòng, đọc đồng bộ " + cuoi.size() + " dòng";
+                RuntimeException loi = loiGhi.get();
+                String thongBao;
+                if (loi != null) {
+                    thongBao = "Lỗi: " + loi.getMessage();
+                } else if (coDongLoi.get()) {
+                    thongBao = "Lỗi: đọc trúng dòng chưa hoàn chỉnh";
+                } else {
+                    thongBao = "Đã ghi " + cuoi.size() + " dòng, đọc đồng bộ "
+                            + soDongDoc.get() + " dòng";
+                }
                 SwingUtilities.invokeLater(() -> txtTrangThai.setText(thongBao));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();

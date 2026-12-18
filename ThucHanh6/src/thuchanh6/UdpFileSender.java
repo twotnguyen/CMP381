@@ -19,6 +19,12 @@ public final class UdpFileSender {
     }
 
     public static int gui(Path nguon, String host, int cong, int timeoutMs) throws IOException {
+        if (cong < 1 || cong > 65535) {
+            throw new IOException("Cổng không hợp lệ");
+        }
+        if (host == null || host.isBlank()) {
+            throw new IOException("Địa chỉ server không hợp lệ");
+        }
         byte[] toanBo = Files.readAllBytes(nguon);
         String ten = nguon.getFileName().toString();
         if (ten.indexOf('\n') >= 0 || ten.indexOf('\r') >= 0) {
@@ -29,7 +35,7 @@ public final class UdpFileSender {
             socket.setSoTimeout(timeoutMs);
             byte[] goiDau = ("START " + toanBo.length + " " + ten + "\n")
                     .getBytes(StandardCharsets.UTF_8);
-            guiVaChoAck(socket, dich, cong, goiDau, "READY", timeoutMs);
+            guiVaChoAck(socket, dich, cong, goiDau, "READY", timeoutMs, true);
 
             int so = 0;
             for (int viTri = 0; viTri < toanBo.length; viTri += KICH_THUOC_GOI, so++) {
@@ -39,17 +45,19 @@ public final class UdpFileSender {
                 byte[] goi = new byte[header.length + doDai];
                 System.arraycopy(header, 0, goi, 0, header.length);
                 System.arraycopy(toanBo, viTri, goi, header.length, doDai);
-                guiVaChoAck(socket, dich, cong, goi, "ACK " + so, timeoutMs);
+                guiVaChoAck(socket, dich, cong, goi, "ACK " + so, timeoutMs, true);
             }
 
+            // END la xac nhan hoan tat; ben nhan da nhan du byte va ghi file xong.
+            // Neu DONE bi mat, gui lai END vai lan roi coi nhu thanh cong.
             guiVaChoAck(socket, dich, cong, "END\n".getBytes(StandardCharsets.UTF_8),
-                    "DONE", timeoutMs);
+                    "DONE", Math.min(timeoutMs, 500), false);
         }
         return toanBo.length;
     }
 
     private static void guiVaChoAck(DatagramSocket socket, InetAddress dich, int cong,
-            byte[] goi, String ackMongDoi, int timeoutMs) throws IOException {
+            byte[] goi, String ackMongDoi, int timeoutMs, boolean batBuoc) throws IOException {
         for (int lan = 0; lan < SO_LAN_GUI; lan++) {
             socket.send(new DatagramPacket(goi, goi.length, dich, cong));
             long han = System.nanoTime() + timeoutMs * 1_000_000L;
@@ -75,6 +83,8 @@ public final class UdpFileSender {
                 }
             }
         }
-        throw new IOException("Không nhận được phản hồi " + ackMongDoi);
+        if (batBuoc) {
+            throw new IOException("Không nhận được phản hồi " + ackMongDoi);
+        }
     }
 }

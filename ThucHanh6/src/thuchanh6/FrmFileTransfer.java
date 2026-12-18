@@ -50,6 +50,10 @@ public class FrmFileTransfer extends javax.swing.JInternalFrame {
             txtKetQua.setText("Lỗi: đường dẫn file không hợp lệ");
             return;
         }
+        if (cong < 1 || cong > 65535) {
+            txtKetQua.setText("Lỗi: cổng không hợp lệ");
+            return;
+        }
         String host = txtHost.getText().trim();
         // Gui file chay o luong canh (co retry), khong chan EDT.
         new Thread(() -> {
@@ -79,6 +83,10 @@ public class FrmFileTransfer extends javax.swing.JInternalFrame {
             return;
         } catch (InvalidPathException e) {
             txtKetQua.setText("Lỗi: đường dẫn thư mục không hợp lệ");
+            return;
+        }
+        if (cong < 0 || cong > 65535) {
+            txtKetQua.setText("Lỗi: cổng không hợp lệ");
             return;
         }
         if (boNhan != null) {

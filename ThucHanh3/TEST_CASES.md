@@ -135,3 +135,34 @@ Nhập 4 octet và prefix, bấm **Tính**. Hệ thống trả về mask, networ
 
 - Tự động (không cần mạng cho đa số ca): `TestSuite` — xem `README.md`.
 - Thủ công trên GUI: mở `ThucHanh3`, chọn từng bài trong menu **Chức năng**, nhập theo bảng trên.
+
+
+## Kiểm thử bằng DSH computer use (macOS, 19/12/2026)
+
+App `ThucHanh3` thật (JDK 25), mở từng form bằng menu **Chức năng**, nhập liệu/bấm nút qua cây accessibility DSH CUA. Máy có Internet tại thời điểm chạy; IP tên miền thật có thể đổi.
+
+| Bài | Nhập / thao tác | Kết quả quan sát |
+|---|---|---|
+| 3.2.1 | `127.0.0.1` → **Kiểm tra** | Hộp thoại `Đây là IPv4!` |
+| 3.2.1 | `2001:db8::1` → **Kiểm tra** | `Đây là IPv6!` |
+| 3.2.1 | `khong phai ip!!!` | `Địa chỉ IP của bạn nhập sai!!!` |
+| 3.2.2 | `www.google.com` → **Tìm IP** | 16 dòng: 8 IPv4 `142.251.15x.119` + 8 IPv6 `2001:4860:482x:7700::` |
+| 3.2.2 | `localhost` | `127.0.0.1`, `0:0:0:0:0:0:0:1` |
+| 3.2.2 | `ten mien loi!` | `Địa chỉ của bạn nhập sai!!!` |
+| 3.2.3 | `74.125.71.103` → **Tìm tên miền** | `wn-in-f103.1e100.net` |
+| 3.2.3 | `127.0.0.1` | `localhost` |
+| 3.2.3 | `999.999.999.999` | `Bạn nhập sai IP rồi!!!` |
+| 3.2.4 | **Tìm IP** | `192.168.1.55` (khớp `ipconfig getifaddr en0`) |
+| 3.2.5 | `127.0.0.1` | `Đây là địa chỉ Loopback.` |
+| 3.2.5 | `224.0.0.1` | `Đây là địa chỉ Multicast.` |
+| 3.2.5 | `192.168.1.55` (IP máy) | `Đây là địa chỉ Localhost` |
+| 3.2.5 | `8.8.8.8` | `Không thấy gì đặc biệt!` |
+| 3.2.5 | `abc!` | `Địa chỉ IP của bạn nhập sai!!!` |
+| 3.2.6 | `hutech.edu.vn` / `www.hutech.edu.vn` | `Hai tên miền có cùng địa chỉ IP` |
+| 3.2.6 | `https://www.hutech.edu.vn/` / `www.hutech.edu.vn` | `Hai tên miền có cùng địa chỉ IP` |
+| 3.2.6 | `facebook.com` / `youtube.com` | `Hai tên miền không cùng địa chỉ IP` |
+| 3.2.6 | `ten mien loi!` / `www.google.com` | `Địa chỉ của bạn nhập sai!!!` + `UnknownHostException` |
+| Mở rộng | `192.168.1.10 / 25` → **Tính** | Mask `255.255.255.128`, Network `192.168.1.0`, Broadcast `192.168.1.127`, nhị phân đúng |
+| Mở rộng | `/0` | Mask `0.0.0.0`, Network `0.0.0.0`, Broadcast `255.255.255.255` |
+| Mở rộng | `/32` | Network = Broadcast = `192.168.1.10` |
+| Mở rộng | prefix `33` hoặc octet `256` | Hộp thoại `IP hoặc prefix không hợp lệ (octet 0-255, prefix 0-32)!` |

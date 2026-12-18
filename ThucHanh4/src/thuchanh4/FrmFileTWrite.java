@@ -3,6 +3,7 @@ package thuchanh4;
 import java.nio.file.Paths;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 
 /** Bai 4.3.1: 3 luong FileTWrite ghi 3 tap tin so1.txt..so3.txt. */
@@ -25,17 +26,28 @@ public class FrmFileTWrite extends javax.swing.JInternalFrame {
         new Thread(() -> {
             try {
                 Thread[] threads = new Thread[3];
+                AtomicReference<Throwable> loi = new AtomicReference<>();
                 for (int i = 0; i < 3; i++) {
                     int so = i + 1;
+                    FileTWrite viec = new FileTWrite(Paths.get("so" + so + ".txt"), 10, new Random(so));
                     threads[i] = new Thread(
-                            new FileTWrite(Paths.get("so" + so + ".txt"), 10, new Random(so)),
+                            () -> {
+                                try {
+                                    viec.run();
+                                } catch (Throwable ex) {
+                                    loi.compareAndSet(null, ex);
+                                }
+                            },
                             "FileTWrite-" + so);
                     threads[i].start();
                 }
                 for (Thread t : threads) {
                     t.join();
                 }
-                SwingUtilities.invokeLater(() -> txtTrangThai.setText("Đã ghi 3 file"));
+                Throwable ex = loi.get();
+                String thongBao = ex == null ? "Đã ghi 3 file"
+                        : "Lỗi: " + (ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage());
+                SwingUtilities.invokeLater(() -> txtTrangThai.setText(thongBao));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 SwingUtilities.invokeLater(() -> txtTrangThai.setText("Lỗi: ghi file bị ngắt"));

@@ -9,6 +9,8 @@ public class ThucHanh5 extends javax.swing.JFrame {
     public ThucHanh5() {
         initComponents();
         setJMenuBar(menuBar); // NetBeans khong sinh dong nay khi luu lai form, nen dat o day
+        setSize(1000, 680); // du rong cho form FTP (~950 px) khong bi cat ben phai
+        setLocationRelativeTo(null);
         mnuThoat.addActionListener(e -> System.exit(0));
         mnuUpper.addActionListener(e -> moCua(new FrmUpperCase()));
         mnuCalc.addActionListener(e -> moCua(new FrmCalculator()));

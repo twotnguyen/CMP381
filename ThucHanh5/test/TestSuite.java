@@ -1,6 +1,7 @@
 package thuchanh5;
 
 import java.io.File;
+import java.io.InputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -89,7 +90,7 @@ public class TestSuite {
         check("5.3.2 phep cong", "12".equals(TcpCalculatorServer.tinh(7, 5, "+")));
         check("5.3.2 phep tru", "2".equals(TcpCalculatorServer.tinh(7, 5, "-")));
         check("5.3.2 phep nhan", "35".equals(TcpCalculatorServer.tinh(7, 5, "*")));
-        check("5.3.2 phep chia nguyen", "1".equals(TcpCalculatorServer.tinh(7, 5, "/")));
+        check("5.3.2 phep chia thap phan giong sach", "1.4".equals(TcpCalculatorServer.tinh(7, 5, "/")));
         check("5.3.2 chia cho 0 bao loi",
                 "Không thể chia cho 0".equals(TcpCalculatorServer.tinh(7, 0, "/")));
         check("5.3.2 phep toan khong hop le bao loi",
@@ -99,6 +100,12 @@ public class TestSuite {
             server.batDau();
             check("5.3.2 client tinh qua socket",
                     "12".equals(TcpCalculatorClient.tinh("127.0.0.1", server.port(), 7, 5, "+")));
+            check("5.3.2 client tinh tru qua socket",
+                    "2".equals(TcpCalculatorClient.tinh("127.0.0.1", server.port(), 7, 5, "-")));
+            check("5.3.2 client tinh nhan qua socket",
+                    "35".equals(TcpCalculatorClient.tinh("127.0.0.1", server.port(), 7, 5, "*")));
+            check("5.3.2 client tinh chia thap phan qua socket",
+                    "1.4".equals(TcpCalculatorClient.tinh("127.0.0.1", server.port(), 7, 5, "/")));
             check("5.3.2 client nhan loi chia cho 0",
                     "Không thể chia cho 0".equals(
                             TcpCalculatorClient.tinh("127.0.0.1", server.port(), 7, 0, "/")));
@@ -209,7 +216,8 @@ public class TestSuite {
     private static void kiemTraSocketInfo() throws Exception {
         String cucBo = SocketInfo.thongTinCucBo();
         check("5.3.5 thong tin socket cuc bo",
-                cucBo.contains("Máy cục bộ") && cucBo.contains("Socket cục bộ"));
+                cucBo.contains("Máy cục bộ") && cucBo.contains("Socket cục bộ")
+                        && cucBo.contains("đã đóng") && !cucBo.contains("đang mở"));
 
         try (ServerSocket server = new ServerSocket(0)) {
             String ketNoi = SocketInfo.thongTinKetNoi("127.0.0.1", server.getLocalPort(), 1000);
@@ -273,6 +281,18 @@ public class TestSuite {
                             && e.getMessage().startsWith("Tên tập tin không hợp lệ");
                 }
                 check("5.3.6 upload ten tap tin xau bi chan", tenXauBiChan);
+
+                boolean trungThuMucBiChan = false;
+                try {
+                    client.upload("sub", taiLen);
+                } catch (FtpException e) {
+                    trungThuMucBiChan = e.getMessage() != null
+                            && e.getMessage().startsWith("Không phải tập tin");
+                }
+                check("5.3.6 upload trung ten thu muc bi chan", trungThuMucBiChan);
+                check("5.3.6 phien FTP con dung sau upload trung thu muc",
+                        Arrays.equals(noiDung, client.tai("hello.txt")));
+
                 check("5.3.6 tai file trong thu muc con",
                         "ghi chu trong thu muc con".equals(new String(
                                 client.tai("sub/note.txt"), StandardCharsets.UTF_8)));
@@ -312,6 +332,44 @@ public class TestSuite {
                 }
                 check("5.3.6 chua dang nhap khong tai duoc", chuaDangNhap);
             }
+
+            // Gui thang giao thuc de kiem tra server tu choi ten xau nhung van doc het payload.
+            byte[] duLieuGui = "noi dung tai len".getBytes(StandardCharsets.UTF_8);
+            try (Socket raw = new Socket("127.0.0.1", server.port());
+                    InputStream rin = raw.getInputStream()) {
+                raw.setSoTimeout(3000);
+                OutputStream rout = raw.getOutputStream();
+                SocketIO.ghiDong(rout, "DANGNHAP");
+                SocketIO.ghiDong(rout, "demo");
+                SocketIO.ghiDong(rout, "123");
+                rout.flush();
+                boolean dangNhapOk = "OK".equals(SocketIO.docDong(rin));
+                SocketIO.docDong(rin);
+                int soMuc = Integer.parseInt(SocketIO.docDong(rin));
+                for (int i = 0; i < soMuc; i++) {
+                    SocketIO.docDong(rin);
+                }
+                SocketIO.ghiDong(rout, "UPLOAD");
+                SocketIO.ghiDong(rout, "../evil.txt");
+                SocketIO.ghiDong(rout, String.valueOf(duLieuGui.length));
+                rout.write(duLieuGui);
+                rout.flush();
+                String trangThai = SocketIO.docDong(rin);
+                String thongBaoLoi = SocketIO.docDong(rin);
+                check("5.3.6 server tu choi upload ../ sau khi doc du lieu",
+                        dangNhapOk && "LOI".equals(trangThai)
+                                && thongBaoLoi != null
+                                && thongBaoLoi.startsWith("Tên tập tin không hợp lệ"));
+                SocketIO.ghiDong(rout, "DOWNLOAD");
+                SocketIO.ghiDong(rout, "hello.txt");
+                rout.flush();
+                String trangThaiTai = SocketIO.docDong(rin);
+                int doDaiTai = Integer.parseInt(SocketIO.docDong(rin));
+                byte[] duLieuTai = rin.readNBytes(doDaiTai);
+                check("5.3.6 phien FTP con dung sau upload bi server tu choi",
+                        "OK".equals(trangThaiTai) && Arrays.equals(noiDung, duLieuTai));
+            }
+
 
             kiemTraTuanTu(server);
             int cong = server.port();

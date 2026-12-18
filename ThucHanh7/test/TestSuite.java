@@ -37,6 +37,32 @@ public class TestSuite {
                         && atmNoiBo.timNguoiDung("An", "mat-khau").soDu() == Long.MAX_VALUE
                         && atmNoiBo.lichSu("An", "mat-khau").size() == 1);
 
+        QuanLyAtm atmThu = new QuanLyAtm(Clock.fixed(ngay, ZoneOffset.UTC));
+        atmThu.themNguoiDung("Binh", "002", "pw", BigDecimal.ZERO);
+        kiemTra("Tu choi thieu ten/CMND/mat khau",
+                () -> biTuChoi(() -> atmThu.themNguoiDung(" ", "1", "x", LAI_SUAT))
+                        && biTuChoi(() -> atmThu.themNguoiDung("B", " ", "x", LAI_SUAT))
+                        && biTuChoi(() -> atmThu.themNguoiDung("C", "2", " ", LAI_SUAT)));
+        kiemTra("Tu choi lai suat ngoai 0..100",
+                () -> biTuChoi(() -> atmThu.themNguoiDung("D", "3", "x", new BigDecimal("-0.1")))
+                        && biTuChoi(() -> atmThu.themNguoiDung("E", "4", "x",
+                                new BigDecimal("100.1"))));
+        kiemTra("Chap nhan lai suat bien 0 va 100", () ->
+                atmThu.themNguoiDung("F", "005", "x", BigDecimal.ZERO).laiSuat().signum() == 0
+                        && atmThu.themNguoiDung("G", "006", "x", new BigDecimal("100"))
+                                .laiSuat().compareTo(new BigDecimal("100")) == 0);
+        kiemTra("Tu choi gui tien 0 hoac am",
+                () -> biTuChoi(() -> atmThu.guiTien("Binh", "pw", 0))
+                        && biTuChoi(() -> atmThu.guiTien("Binh", "pw", -5)));
+        kiemTra("Tu choi rut tien 0 hoac am",
+                () -> biTuChoi(() -> atmThu.rutTien("Binh", "pw", 0))
+                        && biTuChoi(() -> atmThu.rutTien("Binh", "pw", -5)));
+        atmThu.guiTien("Binh", "pw", 100);
+        kiemTra("Rut vuot so du khong doi so du hoac lich su", () ->
+                biTuChoi(() -> atmThu.rutTien("Binh", "pw", 150))
+                        && atmThu.timNguoiDung("Binh", "pw").soDu() == 100
+                        && atmThu.lichSu("Binh", "pw").size() == 1);
+
         try {
             kiemTraQuaMang();
         } catch (Exception ex) {

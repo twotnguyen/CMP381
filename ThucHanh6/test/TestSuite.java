@@ -40,6 +40,7 @@ public class TestSuite {
             kiemTraChat();
             kiemTraChatMulticast();
             kiemTraGuiFile(tmp);
+            kiemTraGuiFileTinCay(tmp);
             kiemTraMotTin();
             kiemTraForm();
         } finally {
@@ -95,7 +96,7 @@ public class TestSuite {
         check("6.2.2 phep cong", "8".equals(PhepTinh.tinh("5 + 3")));
         check("6.2.2 phep tru", "6".equals(PhepTinh.tinh("10 - 4")));
         check("6.2.2 phep nhan", "42".equals(PhepTinh.tinh("6 * 7")));
-        check("6.2.2 phep chia nguyen", "3".equals(PhepTinh.tinh("7 / 2")));
+        check("6.2.2 phep chia thap phan giong sach", "3.5".equals(PhepTinh.tinh("7 / 2")));
         check("6.2.2 chia cho 0 tra loi loi", PhepTinh.tinh("5 / 0").startsWith("Lỗi"));
         check("6.2.2 phep toan khong hop le",
                 PhepTinh.tinh("5 ^ 3").startsWith("Lỗi"));
@@ -278,6 +279,138 @@ public class TestSuite {
         } finally {
             luong.join(10_000);
             nhan.close();
+        }
+        if (loi[0] != null) {
+            throw loi[0];
+        }
+        return ketQua[0];
+    }
+
+    private static void kiemTraGuiFileTinCay(Path tmp) throws Exception {
+        byte[] duLieu = new byte[7000];
+        new Random(7).nextBytes(duLieu);
+        Path matReady = nhanQuaRelay(tmp, "mat-ready.bin", duLieu, "READY");
+        check("6.3.1 mat READY: sender gui lai va nhan du file",
+                Arrays.equals(duLieu, Files.readAllBytes(matReady)));
+        Path matDone = nhanQuaRelay(tmp, "mat-done.bin", duLieu, "DONE");
+        check("6.3.1 mat DONE: van nhan du file va sender thanh cong",
+                Arrays.equals(duLieu, Files.readAllBytes(matDone)));
+
+        Path thuMuc = tmp.resolve("nhan-giu-file");
+        Files.createDirectories(thuMuc);
+        Files.write(thuMuc.resolve("giu.bin"), "OLD".getBytes(StandardCharsets.UTF_8));
+        int cong = congTrong();
+        UdpFileReceiver nhan = new UdpFileReceiver(cong);
+        Thread luong = new Thread(() -> {
+            try {
+                nhan.nhan(thuMuc, 500);
+            } catch (IOException e) {
+                // Mong doi: het thoi gian khi chi gui mot phan du lieu.
+            }
+        }, "test-nhan-dochung");
+        luong.start();
+        try (DatagramSocket gui = new DatagramSocket()) {
+            gui.setSoTimeout(2000);
+            byte[] start = "START 10 giu.bin\n".getBytes(StandardCharsets.UTF_8);
+            gui.send(new DatagramPacket(start, start.length,
+                    InetAddress.getByName("127.0.0.1"), cong));
+            DatagramPacket ready = new DatagramPacket(new byte[64], 64);
+            gui.receive(ready);
+            byte[] mot = "DATA 0 4\nabcd".getBytes(StandardCharsets.UTF_8);
+            gui.send(new DatagramPacket(mot, mot.length,
+                    InetAddress.getByName("127.0.0.1"), cong));
+        }
+        luong.join(3000);
+        nhan.close();
+        check("6.3.1 loi giua chung giu nguyen file cu",
+                Arrays.equals("OLD".getBytes(StandardCharsets.UTF_8),
+                        Files.readAllBytes(thuMuc.resolve("giu.bin"))));
+        boolean khongCoTam;
+        try (Stream<Path> ds = Files.list(thuMuc)) {
+            khongCoTam = ds.noneMatch(p -> p.getFileName().toString().endsWith(".part"));
+        }
+        check("6.3.1 loi giua chung xoa file tam", khongCoTam);
+
+        boolean congXau = false;
+        try {
+            UdpFileSender.gui(tmp.resolve("mat-ready.bin"), "127.0.0.1", 70000, 300);
+        } catch (IOException e) {
+            congXau = true;
+        }
+        check("6.3.1 cong 70000 bao loi khong crash", congXau);
+        boolean hostRong = false;
+        try {
+            UdpClient.gui("  ", 1234, "x", 100);
+        } catch (IOException e) {
+            hostRong = true;
+        }
+        check("6.2.1 host rong bao loi", hostRong);
+    }
+
+    /** Gui file qua mot relay UDP, bo goi dau tien co noi dung `drop` de mo phong mat goi. */
+    private static Path nhanQuaRelay(Path tmp, String ten, byte[] duLieu, String drop)
+            throws Exception {
+        Path nguon = tmp.resolve(ten);
+        Files.write(nguon, duLieu);
+        Path thuMuc = tmp.resolve("relay-" + ten);
+        int congNhan = congTrong();
+        UdpFileReceiver nhan = new UdpFileReceiver(congNhan);
+        Path[] ketQua = new Path[1];
+        IOException[] loi = new IOException[1];
+        Thread rt = new Thread(() -> {
+            try {
+                ketQua[0] = nhan.nhan(thuMuc, 3000);
+            } catch (IOException e) {
+                loi[0] = e;
+            }
+        }, "nhan-relay-" + ten);
+        rt.start();
+        DatagramSocket relay = new DatagramSocket(0);
+        relay.setSoTimeout(100);
+        InetAddress[] clientAddr = new InetAddress[1];
+        int[] clientPort = new int[] {-1};
+        boolean[] daBo = new boolean[1];
+        Thread relayThread = new Thread(() -> {
+            byte[] dem = new byte[70000];
+            long han = System.currentTimeMillis() + 8000;
+            try {
+                while (System.currentTimeMillis() < han) {
+                    DatagramPacket p = new DatagramPacket(dem, dem.length);
+                    try {
+                        relay.receive(p);
+                    } catch (SocketTimeoutException e) {
+                        continue;
+                    }
+                    String s = new String(p.getData(), p.getOffset(), p.getLength(),
+                            StandardCharsets.UTF_8).trim();
+                    if (p.getPort() == congNhan) {
+                        if (!daBo[0] && s.equals(drop)) {
+                            daBo[0] = true;
+                            continue;
+                        }
+                        if (clientAddr[0] != null) {
+                            relay.send(new DatagramPacket(p.getData(), p.getLength(),
+                                    clientAddr[0], clientPort[0]));
+                        }
+                    } else {
+                        clientAddr[0] = p.getAddress();
+                        clientPort[0] = p.getPort();
+                        relay.send(new DatagramPacket(p.getData(), p.getLength(),
+                                InetAddress.getByName("127.0.0.1"), congNhan));
+                    }
+                }
+            } catch (IOException e) {
+                // Relay da dong.
+            }
+        }, "relay-" + ten);
+        relayThread.start();
+        try {
+            UdpFileSender.gui(nguon, "127.0.0.1", relay.getLocalPort(), 800);
+        } finally {
+            rt.join(8000);
+            relay.close();
+            nhan.close();
+            relayThread.join(1000);
         }
         if (loi[0] != null) {
             throw loi[0];

@@ -33,7 +33,8 @@ public class TcpCalculatorServer extends MultiThreadServer {
                 if (b == 0) {
                     return LOI_CHIA_ZERO;
                 }
-                return String.valueOf(a / b);
+                // Giong code mau trong sach: phep chia tra ve so thuc (float).
+                return Float.toString((float) a / b);
             default:
                 return LOI_PHEP_TOAN;
         }

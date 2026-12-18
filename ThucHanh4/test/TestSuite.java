@@ -7,8 +7,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 /** Test headless cho Bai 4: threads, file writer/reader va dong bo hoa. */
@@ -35,7 +38,7 @@ public class TestSuite {
         }
     }
 
-    private static void kiemTraBall() {
+    private static void kiemTraBall() throws Exception {
         Ball b = new Ball(10, 10, 2, 3, 300, 200, 20);
         b.buoc();
         check("4.2.1 buoc di chuyen dung huong", b.viTriX() == 12 && b.viTriY() == 13);
@@ -44,6 +47,36 @@ public class TestSuite {
         cham.buoc();
         check("4.2.1 cham bien thi doi huong",
                 cham.viTriX() == 277 && cham.vanTocX() == -5);
+
+        Ball traiTren = new Ball(0, 0, -2, -3, 300, 200, 20);
+        traiTren.buoc();
+        check("4.2.1 cham bien trai/tren doi huong dung",
+                traiTren.viTriX() == 2 && traiTren.viTriY() == 3
+                        && traiTren.vanTocX() == 2 && traiTren.vanTocY() == 3);
+        Ball duoi = new Ball(10, 185, 0, 5, 300, 200, 20);
+        duoi.buoc();
+        check("4.2.1 cham bien duoi doi huong dung",
+                duoi.viTriY() == 170 && duoi.vanTocY() == -5);
+
+        Ball song = new Ball(50, 80, 3, 2, 300, 200, 20);
+        song.batDau();
+        long han = System.nanoTime() + 2_000_000_000L;
+        int x0 = song.viTriX();
+        while (song.viTriX() == x0 && System.nanoTime() < han) {
+            Thread.sleep(10);
+        }
+        check("4.2.1 batDau chay banh tren luong rieng", song.viTriX() != x0);
+        song.dung();
+        int x1 = song.viTriX();
+        Thread.sleep(80);
+        check("4.2.1 dung() lam banh dung han", song.viTriX() == x1);
+        song.batDau();
+        han = System.nanoTime() + 2_000_000_000L;
+        while (song.viTriX() == x1 && System.nanoTime() < han) {
+            Thread.sleep(10);
+        }
+        check("4.2.1 batDau lai sau dung hoat dong", song.viTriX() != x1);
+        song.dung();
     }
 
     private static void kiemTraBalls() {
@@ -57,6 +90,12 @@ public class TestSuite {
         check("4.2.2 batDau dat co dang chay", balls.dangChay());
         balls.dung();
         check("4.2.2 dung tat ca banh", !balls.dangChay());
+        balls.them();
+        check("4.2.2 them banh sau khi dung -> 4 banh", balls.soBanh() == 4);
+        balls.batDau();
+        check("4.2.2 batDau lai sau dung -> dang chay", balls.dangChay());
+        balls.dung();
+        check("4.2.2 dung lai lan hai -> tat ca dung", !balls.dangChay());
     }
 
     private static void kiemTraFileThread(Path tmp) throws Exception {
@@ -73,23 +112,46 @@ public class TestSuite {
         for (Thread t : threads) {
             t.join(3000);
         }
+        check("4.3.1 ca 3 luong writer ket thuc", threads.stream().noneMatch(Thread::isAlive));
         List<String> dong = Files.readAllLines(files.get(0), StandardCharsets.UTF_8);
         check("4.3.1 3 writer tao 3 file, moi file 10 dong",
                 files.stream().allMatch(Files::exists)
                         && files.stream().allMatch(p -> docSoDong(p) == 10));
-        check("4.3.1 moi dong la so nguyen 0..999", dong.stream().allMatch(TestSuite::laSoHopLe));
+        boolean moiDongHopLe = true;
+        for (Path p : files) {
+            try {
+                moiDongHopLe &= Files.readAllLines(p, StandardCharsets.UTF_8).stream()
+                        .allMatch(TestSuite::laSoHopLe);
+            } catch (IOException e) {
+                moiDongHopLe = false;
+            }
+        }
+        check("4.3.1 moi dong trong ca 3 file la so nguyen 0..999", moiDongHopLe);
 
         FileTReader reader = new FileTReader(files.get(0));
         Thread doc = new Thread(reader, "reader");
         doc.start();
         doc.join(3000);
-        check("4.3.2 reader doc dung 10 dong", reader.docDuoc().equals(dong));
+        check("4.3.2 reader doc dung 10 dong", !doc.isAlive() && reader.loi() == null
+                && reader.docDuoc().equals(dong));
+
+        boolean baFileDung = true;
+        for (Path p : files) {
+            FileTReader r = new FileTReader(p);
+            Thread t = new Thread(r, "reader-" + p.getFileName());
+            t.start();
+            t.join(3000);
+            baFileDung &= !t.isAlive() && r.loi() == null
+                    && r.docDuoc().equals(Files.readAllLines(p, StandardCharsets.UTF_8));
+        }
+        check("4.3.2 3 luong reader doc dung noi dung ca 3 file", baFileDung);
 
         FileTReader thieu = new FileTReader(tmp.resolve("khong-co.txt"));
         Thread docThieu = new Thread(thieu, "reader-thieu");
         docThieu.start();
         docThieu.join(3000);
-        check("4.3.2 file khong ton tai tra ve danh sach rong", thieu.docDuoc().isEmpty());
+        check("4.3.2 file khong ton tai: rong va ghi nhan loi",
+                !docThieu.isAlive() && thieu.docDuoc().isEmpty() && thieu.loi() != null);
     }
 
     private static void kiemTraDongBo(Path tmp) throws Exception {
@@ -104,13 +166,52 @@ public class TestSuite {
         for (Thread t : threads) {
             t.join(3000);
         }
+        check("4.3.3 ca 3 luong writer ket thuc", Arrays.stream(threads).noneMatch(Thread::isAlive));
         List<String> dong = sync.doc(file);
         check("4.3.3 dong bo: 3 writer x 20 dong = 60 dong", dong.size() == 60);
         check("4.3.3 khong co dong nao bi garbled", dong.stream().allMatch(s -> s.matches("w[0-2]-[0-9]+")));
         check("4.3.3 moi writer co dung 20 dong",
                 Arrays.asList("w0", "w1", "w2").stream()
                         .allMatch(tienTo -> dong.stream().filter(s -> s.startsWith(tienTo + "-")).count() == 20));
+        Set<String> mongDoi = new HashSet<>();
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 20; j++) {
+                mongDoi.add("w" + i + "-" + j);
+            }
+        }
+        check("4.3.3 du 60 dong duy nhat, khong mat/trung", new HashSet<>(dong).equals(mongDoi));
         check("4.3.3 doc file khong ton tai tra ve rong", sync.doc(tmp.resolve("khong-co.txt")).isEmpty());
+
+        Path file2 = tmp.resolve("dongbo2.txt");
+        FileSync docKhac = new FileSync();
+        AtomicBoolean xong = new AtomicBoolean(false);
+        AtomicBoolean dongLoi = new AtomicBoolean(false);
+        Thread docSong = new Thread(() -> {
+            while (!xong.get()) {
+                for (String s : docKhac.doc(file2)) {
+                    if (!s.matches("w[0-2]-[0-9]+")) {
+                        dongLoi.set(true);
+                    }
+                }
+                Thread.yield();
+            }
+        }, "doc-song");
+        docSong.start();
+        Thread[] writers2 = new Thread[3];
+        for (int i = 0; i < 3; i++) {
+            String tienTo = "w" + i;
+            writers2[i] = new Thread(() -> sync.ghi(file2, tienTo, 20), "ghi-song-" + tienTo);
+            writers2[i].start();
+        }
+        for (Thread t : writers2) {
+            t.join(3000);
+        }
+        xong.set(true);
+        docSong.join(3000);
+        List<String> dong2 = sync.doc(file2);
+        check("4.3.3 doc song song qua FileSync khac van du 60 dong hop le",
+                Arrays.stream(writers2).noneMatch(Thread::isAlive) && !docSong.isAlive()
+                        && !dongLoi.get() && new HashSet<>(dong2).equals(mongDoi));
     }
 
     /** Khoi tao tung form trong headless: bat loi som neu .form/.java lech nhau. */

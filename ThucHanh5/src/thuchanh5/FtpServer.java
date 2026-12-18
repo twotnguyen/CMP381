@@ -8,7 +8,10 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
@@ -153,16 +156,9 @@ public class FtpServer implements Closeable {
         out.flush();
     }
 
-    /** Tra ve false neu phien phai dong (het du lieu/ten khong hop le o muc giao thuc). */
+    /** Tra ve false neu phien phai dong (het du lieu o muc giao thuc). */
     private static boolean uploadTapTin(File thuMucGoc, String tenTapTin,
             InputStream in, OutputStream out) throws IOException {
-        File tapTin;
-        try {
-            tapTin = giaiQuyetUpload(thuMucGoc, tenTapTin);
-        } catch (FtpException e) {
-            guiLoi(out, e.getMessage());
-            return true;
-        }
         String doDaiDong = SocketIO.docDong(in);
         if (doDaiDong == null) {
             return false;
@@ -178,23 +174,46 @@ public class FtpServer implements Closeable {
             guiLoi(out, "Độ dài tập tin không hợp lệ");
             return true;
         }
-        // Doc dung doDai byte tu socket, khong phu thuoc available().
-        try (OutputStream fileOut = Files.newOutputStream(tapTin.toPath())) {
-            byte[] buf = new byte[8192];
-            long conLai = doDai;
-            while (conLai > 0) {
-                int doc = in.read(buf, 0, (int) Math.min(buf.length, conLai));
-                if (doc == -1) {
-                    throw new IOException("Thiếu dữ liệu tập tin tải lên");
+        // Luon doc het du lieu client da gui truoc khi kiem tra ten: neu tu choi
+        // truoc khi doc thi stream se lech pha cho cac lenh ke tiep.
+        Path tam = Files.createTempFile(thuMucGoc.toPath(), ".ftp-upload-", ".tmp");
+        boolean daChuyen = false;
+        try {
+            try (OutputStream fileOut = Files.newOutputStream(tam)) {
+                byte[] buf = new byte[8192];
+                long conLai = doDai;
+                while (conLai > 0) {
+                    int doc = in.read(buf, 0, (int) Math.min(buf.length, conLai));
+                    if (doc == -1) {
+                        throw new IOException("Thiếu dữ liệu tập tin tải lên");
+                    }
+                    fileOut.write(buf, 0, doc);
+                    conLai -= doc;
                 }
-                fileOut.write(buf, 0, doc);
-                conLai -= doc;
+            }
+            File tapTin;
+            try {
+                tapTin = giaiQuyetUpload(thuMucGoc, tenTapTin);
+            } catch (FtpException e) {
+                guiLoi(out, e.getMessage());
+                return true;
+            }
+            try {
+                Files.move(tam, tapTin.toPath(), StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tam, tapTin.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            daChuyen = true;
+            SocketIO.ghiDong(out, "DANHAN");
+            guiDanhSach(out, thuMucGoc);
+            out.flush();
+            return true;
+        } finally {
+            if (!daChuyen) {
+                Files.deleteIfExists(tam);
             }
         }
-        SocketIO.ghiDong(out, "DANHAN");
-        guiDanhSach(out, thuMucGoc);
-        out.flush();
-        return true;
     }
 
     private static void guiDanhSach(OutputStream out, File thuMucGoc) throws IOException {
@@ -241,6 +260,9 @@ public class FtpServer implements Closeable {
             File tapTin = new File(thuMucGoc, tenTapTin).getCanonicalFile();
             if (!tapTin.toPath().startsWith(thuMucGoc.toPath())) {
                 throw new FtpException("Tên tập tin không hợp lệ");
+            }
+            if (tapTin.exists() && !tapTin.isFile()) {
+                throw new FtpException("Không phải tập tin: " + tenTapTin);
             }
             return tapTin;
         } catch (IOException e) {

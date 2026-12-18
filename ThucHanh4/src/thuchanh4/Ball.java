@@ -3,6 +3,7 @@ package thuchanh4;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 /** Bai 4.2.1: mot banh di chuyen tren luong rieng. */
 public class Ball extends JPanel implements Runnable {
@@ -15,6 +16,7 @@ public class Ball extends JPanel implements Runnable {
     private final int chieuCao;
     private final int duongKinh;
     private volatile boolean chay;
+    private final Object khoa = new Object();
     private Thread thread;
 
     public Ball(int x, int y, int vx, int vy, int chieuRong, int chieuCao, int duongKinh) {
@@ -31,7 +33,7 @@ public class Ball extends JPanel implements Runnable {
     }
 
     /** Tinh vi tri tiep theo, doi huong khi cham bien. */
-    public void buoc() {
+    public synchronized void buoc() {
         x += vx;
         y += vy;
         if (x < 0) {
@@ -50,39 +52,69 @@ public class Ball extends JPanel implements Runnable {
             y = 2 * (chieuCao - duongKinh) - y;
             vy = -vy;
         }
-        setBounds(x, y, duongKinh, duongKinh);
     }
 
-    public int viTriX() {
+    public synchronized int viTriX() {
         return x;
     }
 
-    public int viTriY() {
+    public synchronized int viTriY() {
         return y;
     }
 
-    public int vanTocX() {
+    public synchronized int vanTocX() {
         return vx;
     }
 
-    public int vanTocY() {
+    public synchronized int vanTocY() {
         return vy;
     }
 
     public void batDau() {
-        if (thread != null && thread.isAlive()) {
-            return;
+        while (true) {
+            Thread cu;
+            synchronized (khoa) {
+                if (chay && thread != null && thread.isAlive()) {
+                    return;
+                }
+                cu = thread;
+                if (cu == null || !cu.isAlive()) {
+                    chay = true;
+                    thread = new Thread(this, "Ball");
+                    thread.start();
+                    return;
+                }
+            }
+            // Luong cu dang dung: doi no thoat han roi moi tao luong moi.
+            try {
+                cu.join(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
-        chay = true;
-        thread = new Thread(this, "Ball");
-        thread.start();
     }
 
     public void dung() {
-        chay = false;
-        if (thread != null) {
-            thread.interrupt();
-            thread = null;
+        Thread t;
+        synchronized (khoa) {
+            chay = false;
+            t = thread;
+        }
+        if (t != null) {
+            t.interrupt();
+            if (t != Thread.currentThread()) {
+                try {
+                    t.join(500);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            synchronized (khoa) {
+                if (thread == t && !t.isAlive()) {
+                    thread = null;
+                }
+            }
         }
     }
 
@@ -90,7 +122,13 @@ public class Ball extends JPanel implements Runnable {
     public void run() {
         while (chay) {
             buoc();
-            repaint();
+            // Di chuyen model o luong rieng, chi cap nhat Swing tren EDT.
+            SwingUtilities.invokeLater(() -> {
+                synchronized (this) {
+                    setBounds(x, y, duongKinh, duongKinh);
+                }
+                repaint();
+            });
             try {
                 Thread.sleep(20);
             } catch (InterruptedException e) {
