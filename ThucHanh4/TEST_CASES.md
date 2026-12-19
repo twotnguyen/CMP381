@@ -21,6 +21,7 @@ Kết quả thật trên macOS (Temurin JDK 25.0.5.1, ngày 19/12/2026, sau khi 
 | 7 | Spam **Start** liên tục trong lúc một lượt đang chạy: (a) headless, lớp con giữ lượt chạy bằng latch rồi `doClick()` 5 lần; (b) GUI thật, bấm **Start** rồi gửi 4 click `doClick()` qua `invokeLater` khi `bounce()` đang chiếm EDT | (a) Nút **Start** tắt trong lúc chạy, 5 click spam không thêm lượt nào (`soLuot` vẫn 1). (b) Nút chỉ bật lại một lần ở ~6782 ms và ở nguyên trạng thái bật thêm 1,5 s — các click đã xếp hàng trong EDT bị bỏ qua, không chạy thêm lượt nào. (Trước lần sửa này, CUA ghi nhận các click được xếp hàng chạy lần lượt từng lượt; hành vi đó nay đã gỡ.) | Pass (TestSuite + GUI driver) |
 | 8 | Sau khi lượt hiện tại chạy xong, bấm **Start** lại (headless, cùng lớp con giữ lượt ở ca 7) | Nút đã bật lại trước đó; click này mới bắt đầu lượt tiếp theo (`soLuot` = 2) | Pass (TestSuite) |
 | 9 | Nhận xét hành vi đúng mẫu | Trong lúc `bounce()` chạy, EDT bị chiếm nên giao diện đứng (trừ nút Start đã tắt); đây là SingleThread theo sách, không phải lỗi | Quan sát thực tế (CUA timeout accessibility khi đang chạy, trước lần sửa spam) |
+| 10 | GUI thật trên build sau khi chuyển `Ball` sang double-buffer (`BufferedImage` + `drawImage` nguyên frame), bấm **Start** qua accessibility rồi chụp khung giữa lượt (~1,2 s và ~3,0 s sau khi bấm) | Mỗi khung đúng một banh đen nguyên vẹn ở vị trí khác nhau trên quỹ đạo, không vệt ma/bóng thứ hai; lượt xong nút **Start** bật lại | Pass (CUA 19/12/2026) |
 
 ## Bài 4.2.2 — MultiThread nhiều banh (`FrmMultiBall`, `Balls extends Thread`)
 

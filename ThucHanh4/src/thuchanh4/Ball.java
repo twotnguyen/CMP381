@@ -3,6 +3,7 @@ package thuchanh4;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.image.BufferedImage;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
@@ -16,26 +17,18 @@ public class Ball {
     private int y = 0;
     private int dx = 2;
     private int dy = 2;
+    private BufferedImage boDem;
 
     public Ball(JPanel p) {
         box = p;
     }
 
     public void draw() {
-        Graphics g = box.getGraphics();
-        // Moi lan bat dau thi xoa san de tren canvas chi con mot banh cua lan chay nay.
-        g.setColor(box.getBackground());
-        g.fillRect(0, 0, box.getWidth(), box.getHeight());
-        g.setColor(Color.BLACK);
-        g.fillOval(x, y, XSIZE, YSIZE);
-        g.dispose();
+        // Moi lan bat dau thi ve lai ca nen de tren canvas chi con mot banh cua lan chay nay.
+        veMotFrame();
     }
 
     public void move() {
-        // Xoa hinh cu bang mau nen (XOR cua sach de lai vet tren macOS).
-        Graphics g = box.getGraphics();
-        g.setColor(box.getBackground());
-        g.fillOval(x, y, XSIZE, YSIZE);
         x += dx;
         y += dy;
         Dimension d = box.getSize();
@@ -56,9 +49,33 @@ public class Ball {
             y = d.height - YSIZE;
             dy = -dy;
         }
+        veMotFrame();
+    }
+
+    /**
+     * Ve tron frame (nen + banh) vao bo nho dem roi day nguyen frame len man hinh
+     * trong mot lan: khong con buoc xoa hinh cu truoc khi ve hinh moi tren cua so
+     * nen banh chay muot nhu cach repaint/paintComponent cua 4.2.2, du bounce()
+     * van chay dong bo tren EDT.
+     */
+    private void veMotFrame() {
+        int rong = box.getWidth();
+        int cao = box.getHeight();
+        if (rong <= 0 || cao <= 0) {
+            return;
+        }
+        if (boDem == null || boDem.getWidth() != rong || boDem.getHeight() != cao) {
+            boDem = new BufferedImage(rong, cao, BufferedImage.TYPE_INT_RGB);
+        }
+        Graphics g = boDem.createGraphics();
+        g.setColor(box.getBackground());
+        g.fillRect(0, 0, rong, cao);
         g.setColor(Color.BLACK);
         g.fillOval(x, y, XSIZE, YSIZE);
         g.dispose();
+        Graphics manHinh = box.getGraphics();
+        manHinh.drawImage(boDem, 0, 0, null);
+        manHinh.dispose();
     }
 
     public void bounce() {
