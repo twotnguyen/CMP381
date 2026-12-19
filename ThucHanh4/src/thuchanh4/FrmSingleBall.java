@@ -21,9 +21,6 @@ public class FrmSingleBall extends javax.swing.JInternalFrame {
         try {
             chayMotLuot();
         } finally {
-            // Hoan bat lai nut o cuoi hang doi EDT: cac click spam da nam trong
-            // hang doi truoc runnable nay se thay co dangChay con true / nut
-            // dang tat nen bi bo qua, thay vi chay them mot luot nua.
             SwingUtilities.invokeLater(() -> {
                 dangChay = false;
                 btnStart.setEnabled(true);
