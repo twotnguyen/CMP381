@@ -1,67 +1,93 @@
 package thuchanh4;
 
 import java.awt.Dimension;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import java.awt.Graphics;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
-/** Bai 4.2.2: quan ly nhieu banh, moi banh mot luong. */
-public class Balls extends JPanel {
+/** Bai 4.2.2: qua banh MultiThread (extends Thread) theo mau trong giao trinh. */
+public class Balls extends Thread {
 
-    private static final int DUONG_KINH = 20;
+    private final JPanel box;
+    private static final int XSIZE = 10;
+    private static final int YSIZE = 10;
+    private int x = 0;
+    private int y = 0;
+    private int dx = 2;
+    private int dy = 2;
 
-    private final List<Ball> danhSach = new ArrayList<>();
-    private final int chieuRong;
-    private final int chieuCao;
-    private final Random random = new Random();
-    private volatile boolean dangChay;
-
-    public Balls(int chieuRong, int chieuCao) {
-        this.chieuRong = chieuRong;
-        this.chieuCao = chieuCao;
-        setLayout(null);
-        setPreferredSize(new Dimension(chieuRong, chieuCao));
-    }
-
-    public int them() {
-        int x = random.nextInt(Math.max(1, chieuRong - DUONG_KINH));
-        int y = random.nextInt(Math.max(1, chieuCao - DUONG_KINH));
-        int vx = 1 + random.nextInt(4);
-        int vy = 1 + random.nextInt(4);
-        Ball b = new Ball(x, y, vx, vy, chieuRong, chieuCao, DUONG_KINH);
-        add(b);
-        danhSach.add(b);
-        repaint();
-        return danhSach.size();
-    }
-
-    public int soBanh() {
-        return danhSach.size();
-    }
-
-    public void batDau() {
-        dangChay = true;
-        for (Ball b : danhSach) {
-            b.batDau();
+    public Balls(JPanel p) {
+        box = p;
+        if (box instanceof CanvasBalls canvasBalls) {
+            canvasBalls.them(this);
         }
     }
 
-    public void dung() {
-        dangChay = false;
-        for (Ball b : danhSach) {
-            b.dung();
+    public void draw() {
+        box.repaint(x, y, XSIZE, YSIZE);
+    }
+
+    public void move() {
+        int cuX;
+        int cuY;
+        int moiX;
+        int moiY;
+        synchronized (this) {
+            cuX = x;
+            cuY = y;
+            x += dx;
+            y += dy;
+            Dimension d = box.getSize();
+            // Kiem tra co dung cac canh.
+            if (x < 0) {
+                x = 0;
+                dx = -dx;
+            }
+            if (x + XSIZE >= d.getWidth()) {
+                x = d.width - XSIZE;
+                dx = -dx;
+            }
+            if (y < 0) {
+                y = 0;
+                dy = -dy;
+            }
+            if (y + YSIZE >= d.getHeight()) {
+                y = d.height - YSIZE;
+                dy = -dy;
+            }
+            moiX = x;
+            moiY = y;
         }
+        // Chi bao ve lai hai vung vua doi vi tri; CanvasBalls ve lai tat ca
+        // banh trong cac vung do nen khong banh nao bi xoa mat mot phan.
+        box.repaint(cuX, cuY, XSIZE, YSIZE);
+        box.repaint(moiX, moiY, XSIZE, YSIZE);
     }
 
-    public boolean dangChay() {
-        return dangChay;
+    /** Ve banh tai vi tri hien tai; duoc CanvasBalls goi trong paintComponent(). */
+    synchronized void ve(Graphics g) {
+        g.fillOval(x, y, XSIZE, YSIZE);
     }
 
-    public void xoaTat() {
-        dung();
-        removeAll();
-        danhSach.clear();
-        repaint();
+    @Override
+    public void run() {
+        draw();
+        try {
+            for (int i = 0; i < 5000; i++) {
+                move();
+                try {
+                    sleep(1);
+                } catch (InterruptedException ex) {
+                    JOptionPane.showMessageDialog(null, ex.toString(), "Thong bao loi", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        } finally {
+            // Luong da chay xong thi go bo khoi canvas de paintComponent khong
+            // ve lai banh da dung yen va xoa vung cuoi cua no.
+            if (box instanceof CanvasBalls canvasBalls) {
+                canvasBalls.xoa(this);
+            }
+            box.repaint();
+        }
     }
 }
