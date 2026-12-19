@@ -14,18 +14,21 @@ import javax.swing.JPanel;
  */
 public class CanvasBalls extends JPanel {
 
+    // Cac banh dang chay tren canvas, theo thu tu dang ky.
     private final List<Balls> danhSach = new ArrayList<>();
 
     public CanvasBalls() {
         setBackground(new Color(240, 240, 240));
     }
 
+    /** Dang ky mot banh de paintComponent() ve no tu lan repaint ke tiep. */
     public synchronized void them(Balls b) {
         if (!danhSach.contains(b)) {
             danhSach.add(b);
         }
     }
 
+    /** Go mot banh da chay xong khoi danh sach de khong ve lai nua. */
     public synchronized void xoa(Balls b) {
         danhSach.remove(b);
     }
@@ -36,7 +39,9 @@ public class CanvasBalls extends JPanel {
 
     @Override
     protected void paintComponent(Graphics g) {
+        // Ve lai nen truoc.
         super.paintComponent(g);
+        // Chup danh sach ra mang roi ve ngoai khoa (khong giu khoa luc dang ve).
         Balls[] banSao;
         synchronized (this) {
             banSao = danhSach.toArray(new Balls[0]);

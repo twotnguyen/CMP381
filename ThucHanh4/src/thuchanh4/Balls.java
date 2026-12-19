@@ -5,12 +5,13 @@ import java.awt.Graphics;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
-/** Bai 4.2.2: qua banh MultiThread (extends Thread) theo mau trong giao trinh. */
+/** Bai 4.2.2: moi Balls (1 Thread) tu cap nhat vi tri; EDT ve qua CanvasBalls. */
 public class Balls extends Thread {
 
     private final JPanel box;
     private static final int XSIZE = 10;
     private static final int YSIZE = 10;
+    // Vi tri va van toc; chi cham vao trong synchronized (luong ghi, EDT doc de ve).
     private int x = 0;
     private int y = 0;
     private int dx = 2;
@@ -18,15 +19,18 @@ public class Balls extends Thread {
 
     public Balls(JPanel p) {
         box = p;
+        // Dang ky vao canvas de paintComponent() ve banh nay.
         if (box instanceof CanvasBalls canvasBalls) {
             canvasBalls.them(this);
         }
     }
 
+    /** Khong ve thang: chi xin ve lai vung banh; EDT se goi CanvasBalls.paintComponent(). */
     public void draw() {
         box.repaint(x, y, XSIZE, YSIZE);
     }
 
+    /** 1 buoc: cap nhat vi tri trong khoa, roi repaint vung cu va vung moi. */
     public void move() {
         int cuX;
         int cuY;
@@ -38,37 +42,37 @@ public class Balls extends Thread {
             x += dx;
             y += dy;
             Dimension d = box.getSize();
-            // Kiem tra co dung cac canh.
-            if (x < 0) {
+            // Bon canh: dua banh ve trong va dao huong.
+            if (x < 0) { // Tuong trai.
                 x = 0;
                 dx = -dx;
             }
-            if (x + XSIZE >= d.getWidth()) {
+            if (x + XSIZE >= d.getWidth()) { // Tuong phai.
                 x = d.width - XSIZE;
                 dx = -dx;
             }
-            if (y < 0) {
+            if (y < 0) { // Tuong tren.
                 y = 0;
                 dy = -dy;
             }
-            if (y + YSIZE >= d.getHeight()) {
+            if (y + YSIZE >= d.getHeight()) { // Tuong duoi.
                 y = d.height - YSIZE;
                 dy = -dy;
             }
             moiX = x;
             moiY = y;
         }
-        // Chi bao ve lai hai vung vua doi vi tri; CanvasBalls ve lai tat ca
-        // banh trong cac vung do nen khong banh nao bi xoa mat mot phan.
+        // repaint() chi danh dau vung can ve; EDT ve that trong paintComponent().
         box.repaint(cuX, cuY, XSIZE, YSIZE);
         box.repaint(moiX, moiY, XSIZE, YSIZE);
     }
 
-    /** Ve banh tai vi tri hien tai; duoc CanvasBalls goi trong paintComponent(). */
+    /** CanvasBalls goi tren EDT de ve banh tai vi tri hien tai. */
     synchronized void ve(Graphics g) {
         g.fillOval(x, y, XSIZE, YSIZE);
     }
 
+    /** Vong doi cua mot luong banh: ve lan dau, roi lap 5000 lan { di chuyen; ngu 1ms }. */
     @Override
     public void run() {
         draw();
@@ -77,8 +81,8 @@ public class Balls extends Thread {
                 move();
                 try {
                     sleep(1);
-                } catch (InterruptedException ex) {
-                    JOptionPane.showMessageDialog(null, ex.toString(), "Thong bao loi", JOptionPane.ERROR_MESSAGE);
+            } catch (InterruptedException ex) {
+                JOptionPane.showMessageDialog(null, ex.toString(), "Thong bao loi", JOptionPane.ERROR_MESSAGE);
                 }
             }
         } finally {
