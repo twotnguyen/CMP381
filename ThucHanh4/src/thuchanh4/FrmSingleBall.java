@@ -2,16 +2,22 @@ package thuchanh4;
 
 import javax.swing.SwingUtilities;
 
-/** Bai 4.2.1: SingleThread - bam Start thi goi bounce() dong bo tren EDT. */
+/** Bai 4.2.1: SingleThread - bam Start goi bounce() dong bo tren EDT. */
 public class FrmSingleBall extends javax.swing.JInternalFrame {
 
+    // Co canh bao dang co mot luot chay: chan bam Start them trong luc do.
     private volatile boolean dangChay;
 
     public FrmSingleBall() {
         initComponents();
+        // Gan su kien o day (ngoai khoi NetBeans sinh) de khong bi ghi de khi luu form.
         btnStart.addActionListener(e -> batDau());
     }
 
+    /**
+     * Chong spam Start: dang chay thi bo qua click them.
+     * Bat lai nut bang invokeLater de click spam trong hang doi EDT cung bi bo qua.
+     */
     private void batDau() {
         if (dangChay) {
             return;
@@ -21,6 +27,7 @@ public class FrmSingleBall extends javax.swing.JInternalFrame {
         try {
             chayMotLuot();
         } finally {
+            // Hoan viec bat lai nut xuong cuoi hang doi EDT (xem ghi chu o batDau()).
             SwingUtilities.invokeLater(() -> {
                 dangChay = false;
                 btnStart.setEnabled(true);
@@ -28,6 +35,7 @@ public class FrmSingleBall extends javax.swing.JInternalFrame {
         }
     }
 
+    // Tach ham de TestSuite thay ban gia lap khi kiem tra.
     void chayMotLuot() {
         Ball b1 = new Ball(canvas);
         b1.bounce();

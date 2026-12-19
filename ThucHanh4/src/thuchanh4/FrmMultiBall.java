@@ -1,10 +1,12 @@
 package thuchanh4;
 
-/** Bai 4.2.2: MultiThread - moi lan bam Start tao mot luong Balls(canvas) moi. */
+/** Bai 4.2.2: moi lan bam Start them 1 banh chay song song (khong chan nhu 4.2.1). */
 public class FrmMultiBall extends javax.swing.JInternalFrame {
 
     public FrmMultiBall() {
         initComponents();
+        // Gan su kien o day (ngoai khoi NetBeans sinh).
+        // Moi lan bam: them 1 Balls moi chay tren luong rieng.
         btnStart.addActionListener(e -> {
             Balls b1 = new Balls(canvas);
             b1.start();
