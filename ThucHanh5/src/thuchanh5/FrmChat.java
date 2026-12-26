@@ -1,286 +1,212 @@
 package thuchanh5;
 
 import java.io.IOException;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-/** Bai 5.3.3: hai peer chat voi nhau, nhan tin tren luong rieng. */
+/**
+ * Bai 5.3.3: hai may chat TCP voi nhau (giao dien khop hinh trang 63 cua sach).
+ * Tu dong lang nghe tren cong mac dinh (1236, tu tang neu mo nhieu cua so tren cung may).
+ * O "Nhập IP máy chủ" ho tro ca "IP" (mac dinh cong 1236) va "IP:cong".
+ */
 public class FrmChat extends javax.swing.JInternalFrame {
 
-    private ChatPeer peer;
+    private final int congMacDinh;
+    private TcpChatService dichVu;
 
     public FrmChat() {
+        this(TcpChatService.DEFAULT_PORT, true);
+    }
+
+    public FrmChat(int congLangNghe, boolean tuDongChonCong) {
+        this.congMacDinh = TcpChatService.DEFAULT_PORT;
         initComponents();
-        btnLangNghe.addActionListener(e -> langNghe());
-        btnKetNoi.addActionListener(e -> ketNoi());
-        btnGui.addActionListener(e -> guiTin());
-        btnThoat.addActionListener(e -> thoat());
+        btnsend.addActionListener(e -> guiTin());
+        btnthoat.addActionListener(e -> dispose());
+        txtHost.requestFocus();
+        khoiDongLangNghe(congLangNghe, tuDongChonCong);
+    }
+
+    private void khoiDongLangNghe(int cong, boolean tuDong) {
+        try {
+            dichVu = tuDong
+                    ? TcpChatService.moCongTuDong(cong, 20, tin -> Hienthi(tin + "\n"))
+                    : new TcpChatService(cong, tin -> Hienthi(tin + "\n"));
+            dichVu.batDau();
+            setTitle("Bài 5.3.3 - Chat TCP (cổng " + dichVu.port() + ")");
+        } catch (IOException e) {
+            setTitle("Bài 5.3.3 - Chat TCP (chưa mở cổng)");
+        }
+    }
+
+    /** Ham hien thi tin nhan tu may khac den (dat ten theo giao trinh). */
+    public void Hienthi(String str) {
+        SwingUtilities.invokeLater(() -> txtchat.append(str));
+    }
+
+    public int portLangNghe() {
+        return dichVu == null ? -1 : dichVu.port();
+    }
+
+    private void guiTin() {
+        String host = txtHost.getText().trim();
+        String nick = txtNick.getText().trim();
+        String chuoi = txtsend.getText().trim();
+        if (host.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập IP máy chủ!",
+                    "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            txtHost.requestFocus();
+            return;
+        }
+        if (chuoi.isEmpty()) {
+            return;
+        }
+        btnsend.setEnabled(false);
+        // Gui tin o luong nen de khong chan EDT.
+        new Thread(() -> {
+            try {
+                String dongDaGui = TcpChatService.gui(host, congMacDinh, nick, chuoi);
+                SwingUtilities.invokeLater(() -> {
+                    txtchat.append(dongDaGui + "\n");
+                    txtsend.setText("");
+                    btnsend.setEnabled(true);
+                    txtsend.requestFocus();
+                });
+            } catch (IOException | IllegalArgumentException e) {
+                SwingUtilities.invokeLater(() -> {
+                    btnsend.setEnabled(true);
+                    JOptionPane.showMessageDialog(this,
+                            "Không gửi được tin nhắn: " + e.getMessage(),
+                            "Lỗi kết nối", JOptionPane.ERROR_MESSAGE);
+                });
+            }
+        }, "FrmChat-send").start();
     }
 
     @Override
     public void dispose() {
-        dongPeer();
+        if (dichVu != null) {
+            dichVu.dong();
+            dichVu = null;
+        }
         super.dispose();
     }
 
-    private void langNghe() {
-        if (peer != null) {
-            txtTrangThai.setText(peer.daKetNoi() ? "Đã có phiên chat" : "Đang lắng nghe");
-            return;
-        }
-        int port;
-        try {
-            port = Integer.parseInt(txtPort.getText().trim());
-        } catch (NumberFormatException e) {
-            txtTrangThai.setText("Cổng không hợp lệ");
-            return;
-        }
-        if (port < 0 || port > 65535) {
-            txtTrangThai.setText("Cổng không hợp lệ");
-            return;
-        }
-        ChatPeer moi = new ChatPeer(nick(), this::nhanTin);
-        try {
-            moi.langNghe(port);
-            peer = moi;
-            txtTrangThai.setText("Đang lắng nghe cổng " + moi.port());
-        } catch (IOException e) {
-            moi.dong();
-            txtTrangThai.setText("Lỗi lắng nghe: " + e.getMessage());
-        }
-    }
-
-    private void ketNoi() {
-        if (peer != null) {
-            txtTrangThai.setText(peer.daKetNoi()
-                    ? "Đã có phiên chat" : "Đang lắng nghe, hãy chờ peer khác kết nối");
-            return;
-        }
-        int port;
-        try {
-            port = Integer.parseInt(txtPort.getText().trim());
-        } catch (NumberFormatException e) {
-            txtTrangThai.setText("Cổng không hợp lệ");
-            return;
-        }
-        if (port < 1 || port > 65535) {
-            txtTrangThai.setText("Cổng không hợp lệ");
-            return;
-        }
-        String host = txtHost.getText().trim();
-        ChatPeer moi = new ChatPeer(nick(), this::nhanTin);
-        // Ket noi mang chay o luong canh, khong chan EDT.
-        new Thread(() -> {
-            try {
-                moi.ketNoi(host, port);
-                peer = moi;
-                SwingUtilities.invokeLater(() ->
-                        txtTrangThai.setText("Đã kết nối tới " + host + ":" + port));
-            } catch (IOException e) {
-                moi.dong();
-                SwingUtilities.invokeLater(() ->
-                        txtTrangThai.setText("Lỗi kết nối: " + e.getMessage()));
-            }
-        }, "FrmChat-ketNoi").start();
-    }
-
-    private void guiTin() {
-        if (peer == null || !peer.daKetNoi()) {
-            txtTrangThai.setText("Chưa kết nối");
-            return;
-        }
-        String tin = txtTinNhan.getText().trim();
-        if (tin.isEmpty()) {
-            return;
-        }
-        try {
-            peer.gui(tin);
-            hienThi(nick() + ": " + tin);
-            txtTinNhan.setText("");
-            txtTrangThai.setText("Đã gửi tin nhắn");
-        } catch (IllegalStateException e) {
-            txtTrangThai.setText("Chưa kết nối");
-        }
-    }
-
-    private String nick() {
-        String ten = txtNick.getText().trim();
-        return ten.isEmpty() ? "User" : ten;
-    }
-
-    private void nhanTin(String tin) {
-        SwingUtilities.invokeLater(() -> hienThi(tin));
-    }
-
-    private void hienThi(String tin) {
-        txtChat.append(tin + System.lineSeparator());
-    }
-
-    public int portLangNghe() {
-        return peer == null ? -1 : peer.port();
-    }
-
-    public boolean daKetNoi() {
-        return peer != null && peer.daKetNoi();
-    }
-
-    private void dongPeer() {
-        if (peer != null) {
-            peer.dong();
-            peer = null;
-        }
-    }
-
-    private void thoat() {
-        dongPeer();
-        dispose();
-    }
-
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton btnGui;
-    private javax.swing.JButton btnKetNoi;
-    private javax.swing.JButton btnLangNghe;
-    private javax.swing.JButton btnThoat;
-    private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JLabel lblCong;
-    private javax.swing.JLabel lblMay;
-    private javax.swing.JLabel lblNick;
-    private javax.swing.JLabel lblTinNhan;
-    private javax.swing.JLabel lblTrangThai;
-    private javax.swing.JTextArea txtChat;
-    private javax.swing.JTextField txtHost;
-    private javax.swing.JTextField txtNick;
-    private javax.swing.JTextField txtPort;
-    private javax.swing.JTextField txtTinNhan;
-    private javax.swing.JTextField txtTrangThai;
-    // End of variables declaration//GEN-END:variables
-
+    /**
+     * This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always
+     * regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
+        lblHost = new javax.swing.JLabel();
+        txtHost = new javax.swing.JTextField();
         lblNick = new javax.swing.JLabel();
         txtNick = new javax.swing.JTextField();
-        lblMay = new javax.swing.JLabel();
-        txtHost = new javax.swing.JTextField();
-        lblCong = new javax.swing.JLabel();
-        txtPort = new javax.swing.JTextField();
-        btnLangNghe = new javax.swing.JButton();
-        btnKetNoi = new javax.swing.JButton();
-        lblTinNhan = new javax.swing.JLabel();
-        txtTinNhan = new javax.swing.JTextField();
-        btnGui = new javax.swing.JButton();
-        btnThoat = new javax.swing.JButton();
         jScrollPane1 = new javax.swing.JScrollPane();
-        txtChat = new javax.swing.JTextArea();
-        lblTrangThai = new javax.swing.JLabel();
-        txtTrangThai = new javax.swing.JTextField();
+        txtchat = new javax.swing.JTextArea();
+        jScrollPane2 = new javax.swing.JScrollPane();
+        txtsend = new javax.swing.JTextArea();
+        btnsend = new javax.swing.JButton();
+        btnthoat = new javax.swing.JButton();
 
-        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setClosable(true);
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("Bài 5.3.3 - Chat TCP");
 
-        lblNick.setText("Nick:");
+        lblHost.setFont(new java.awt.Font("SansSerif", 0, 12)); // NOI18N
+        lblHost.setText("Nhập IP máy chủ");
 
-        txtNick.setColumns(10);
-        txtNick.setText("User");
+        txtHost.setColumns(24);
 
-        lblMay.setText("Máy:");
+        lblNick.setFont(new java.awt.Font("SansSerif", 0, 12)); // NOI18N
+        lblNick.setText("Nhập Nick");
 
-        txtHost.setColumns(12);
-        txtHost.setText("localhost");
+        txtNick.setColumns(24);
 
-        lblCong.setText("Cổng:");
+        txtchat.setEditable(false);
+        txtchat.setColumns(36);
+        txtchat.setLineWrap(true);
+        txtchat.setRows(8);
+        txtchat.setWrapStyleWord(true);
+        jScrollPane1.setViewportView(txtchat);
 
-        txtPort.setColumns(6);
-        txtPort.setText("5003");
+        jScrollPane2.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
 
-        btnLangNghe.setText("Lắng nghe");
+        txtsend.setColumns(28);
+        txtsend.setLineWrap(true);
+        txtsend.setRows(4);
+        txtsend.setWrapStyleWord(true);
+        jScrollPane2.setViewportView(txtsend);
 
-        btnKetNoi.setText("Kết nối");
+        btnsend.setFont(new java.awt.Font("SansSerif", 0, 12)); // NOI18N
+        btnsend.setText("Send");
 
-        lblTinNhan.setText("Tin nhắn:");
-
-        txtTinNhan.setColumns(32);
-
-        btnGui.setText("Gửi");
-
-        btnThoat.setText("Thoát");
-
-        txtChat.setColumns(50);
-        txtChat.setRows(12);
-        txtChat.setEditable(false);
-        txtChat.setLineWrap(true);
-        jScrollPane1.setViewportView(txtChat);
-
-        lblTrangThai.setText("Trạng thái:");
-
-        txtTrangThai.setEditable(false);
+        btnthoat.setFont(new java.awt.Font("SansSerif", 0, 12)); // NOI18N
+        btnthoat.setText("Thoát");
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
+                .addGap(12, 12, 12)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 440, Short.MAX_VALUE)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblNick)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtNick, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblMay)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtHost, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblCong)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtPort, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnLangNghe)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnKetNoi))
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(lblHost)
+                            .addComponent(lblNick))
+                        .addGap(12, 12, 12)
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(txtHost)
+                            .addComponent(txtNick)))
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblTinNhan)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtTinNhan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnGui)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnThoat))
-                    .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 560, Short.MAX_VALUE)
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblTrangThai)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtTrangThai, javax.swing.GroupLayout.DEFAULT_SIZE, 300, Short.MAX_VALUE)))
-                .addContainerGap())
+                        .addComponent(jScrollPane2, javax.swing.GroupLayout.DEFAULT_SIZE, 336, Short.MAX_VALUE)
+                        .addGap(14, 14, 14)
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                            .addComponent(btnsend, javax.swing.GroupLayout.DEFAULT_SIZE, 90, Short.MAX_VALUE)
+                            .addComponent(btnthoat, javax.swing.GroupLayout.DEFAULT_SIZE, 90, Short.MAX_VALUE))))
+                .addGap(12, 12, 12))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
+                .addGap(12, 12, 12)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(lblHost)
+                    .addComponent(txtHost, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(8, 8, 8)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblNick)
-                    .addComponent(txtNick, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblMay)
-                    .addComponent(txtHost, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblCong)
-                    .addComponent(txtPort, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnLangNghe)
-                    .addComponent(btnKetNoi))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblTinNhan)
-                    .addComponent(txtTinNhan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnGui)
-                    .addComponent(btnThoat))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 200, Short.MAX_VALUE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblTrangThai)
-                    .addComponent(txtTrangThai, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addContainerGap())
+                    .addComponent(txtNick, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(10, 10, 10)
+                .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 170, Short.MAX_VALUE)
+                .addGap(10, 10, 10)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                    .addComponent(jScrollPane2, javax.swing.GroupLayout.PREFERRED_SIZE, 92, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(btnsend, javax.swing.GroupLayout.PREFERRED_SIZE, 54, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(8, 8, 8)
+                        .addComponent(btnthoat, javax.swing.GroupLayout.PREFERRED_SIZE, 30, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addGap(12, 12, 12))
         );
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JButton btnsend;
+    private javax.swing.JButton btnthoat;
+    private javax.swing.JScrollPane jScrollPane1;
+    private javax.swing.JScrollPane jScrollPane2;
+    private javax.swing.JLabel lblHost;
+    private javax.swing.JLabel lblNick;
+    private javax.swing.JTextField txtHost;
+    private javax.swing.JTextField txtNick;
+    private javax.swing.JTextArea txtchat;
+    private javax.swing.JTextArea txtsend;
+    // End of variables declaration//GEN-END:variables
 }

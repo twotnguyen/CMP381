@@ -1,24 +1,46 @@
 package thuchanh5;
 
+import java.awt.Dimension;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.swing.DefaultListModel;
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
-/** Bai 5.3.6: client dang nhap FTP, tai len/tai xuong tap tin, hien va luu ra dia. */
+/**
+ * Bai 5.3.6: giao dien FTP Client (khop hinh trang 69 cua giao trinh).
+ * Ho tro dang nhap (Login), chon thu muc client (Browse), tai len (up),
+ * tai xuong (download) kem hien thi du lieu va luu tap tin phia client.
+ */
 public class FrmFtpClient extends javax.swing.JInternalFrame {
 
+    private final int congMacDinh;
+    private final AtomicBoolean dangXuLy = new AtomicBoolean(false);
+    private final JFileChooser fchPath = new JFileChooser();
     private FtpClient client;
+    private Path clientDir;
 
     public FrmFtpClient() {
+        this(FtpServer.PORT);
+    }
+
+    public FrmFtpClient(int congMacDinh) {
+        this.congMacDinh = congMacDinh;
         initComponents();
-        btnDangNhap.addActionListener(e -> dangNhap());
-        btnTai.addActionListener(e -> tai());
-        btnUpload.addActionListener(e -> upload());
-        btnThoat.addActionListener(e -> thoat());
+        fchPath.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        btnLogin.addActionListener(e -> dangNhap());
+        btnBrowse.addActionListener(e -> chonThuMucClient());
+        btnUp.addActionListener(e -> uploadTapTin());
+        btnDownload.addActionListener(e -> downloadTapTin());
     }
 
     @Override
@@ -27,111 +49,233 @@ public class FrmFtpClient extends javax.swing.JInternalFrame {
         super.dispose();
     }
 
+    /** Chon thu muc client bang duong dan (tien cho kiem thu va cap nhat danh sach). */
+    public void datThuMucClient(Path thuMuc) {
+        if (thuMuc == null || !Files.isDirectory(thuMuc)) {
+            JOptionPane.showMessageDialog(this, "Sai đường dẫn thư mục!",
+                    "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        clientDir = thuMuc.toAbsolutePath().normalize();
+        capNhatClientFolder();
+    }
+
+    private void capNhatClientFolder() {
+        if (clientDir == null) {
+            return;
+        }
+        File[] dsFile = clientDir.toFile().listFiles();
+        if (dsFile == null) {
+            JOptionPane.showMessageDialog(this, "Đường dẫn sai!",
+                    "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        String[] ten = Arrays.stream(dsFile).map(File::getName).sorted().toArray(String[]::new);
+        DefaultListModel<String> dm = new DefaultListModel<>();
+        for (String filename : ten) {
+            dm.addElement(filename);
+        }
+        lstClientPath.setModel(dm);
+        validate();
+    }
+
+    private void capNhatServerFolder(List<String> danhSach) {
+        DefaultListModel<String> dm = new DefaultListModel<>();
+        for (String filename : danhSach) {
+            dm.addElement(filename);
+        }
+        lstPath.setModel(dm);
+        validate();
+    }
+
+    private void datTrangThaiNut(boolean choPhep) {
+        btnLogin.setEnabled(choPhep);
+        btnBrowse.setEnabled(choPhep);
+        btnUp.setEnabled(choPhep);
+        btnDownload.setEnabled(choPhep);
+    }
+
     private void dangNhap() {
-        dongClient();
-        int port;
-        try {
-            port = Integer.parseInt(txtPort.getText().trim());
-        } catch (NumberFormatException e) {
-            txtTrangThai.setText("Cổng không hợp lệ");
+        if (!dangXuLy.compareAndSet(false, true)) {
             return;
         }
-        if (port < 1 || port > 65535) {
-            txtTrangThai.setText("Cổng không hợp lệ");
-            return;
-        }
-        String host = txtHost.getText().trim();
+        String domain = txtDomain.getText().trim();
         String user = txtUser.getText().trim();
-        String pass = txtPass.getText();
-        // Dang nhap mang chay o luong canh, khong chan EDT.
+        String pass = new String(txtPass.getPassword());
+        if (domain.isEmpty()) {
+            dangXuLy.set(false);
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập Domain!",
+                    "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        datTrangThaiNut(false);
+        dongClient();
         new Thread(() -> {
             FtpClient moi = null;
             try {
-                moi = new FtpClient(host, port, 5000);
-                String goc = moi.dangNhap(user, pass);
+                TcpChatService.HostPort dich = TcpChatService.phanTichDiaChi(domain, congMacDinh);
+                moi = new FtpClient(dich.host, dich.port, 5000);
+                moi.dangNhap(user, pass);
+                List<String> ds = moi.danhSachGoc();
                 client = moi;
-                String thongBao = "Đăng nhập thành công: " + goc;
-                SwingUtilities.invokeLater(() -> txtTrangThai.setText(thongBao));
+                SwingUtilities.invokeLater(() -> {
+                    capNhatServerFolder(ds);
+                    dangXuLy.set(false);
+                    datTrangThaiNut(true);
+                    JOptionPane.showMessageDialog(this, "Đăng nhập thành công");
+                });
             } catch (FtpException e) {
                 if (moi != null) {
                     moi.dong();
                 }
-                SwingUtilities.invokeLater(() -> txtTrangThai.setText("Lỗi: " + e.getMessage()));
-            } catch (IOException e) {
+                SwingUtilities.invokeLater(() -> {
+                    dangXuLy.set(false);
+                    datTrangThaiNut(true);
+                    JOptionPane.showMessageDialog(this, e.getMessage(),
+                            "Lỗi đăng nhập", JOptionPane.ERROR_MESSAGE);
+                });
+            } catch (IOException | IllegalArgumentException e) {
                 if (moi != null) {
                     moi.dong();
                 }
-                SwingUtilities.invokeLater(() -> txtTrangThai.setText("Lỗi kết nối: " + e.getMessage()));
+                SwingUtilities.invokeLater(() -> {
+                    dangXuLy.set(false);
+                    datTrangThaiNut(true);
+                    JOptionPane.showMessageDialog(this, "Lỗi kết nối: " + e.getMessage(),
+                            "Lỗi", JOptionPane.ERROR_MESSAGE);
+                });
             }
-        }, "FrmFtpClient-dangNhap").start();
+        }, "FrmFtpClient-login").start();
     }
 
-    private void tai() {
+    private void chonThuMucClient() {
+        fchPath.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (fchPath.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            try {
+                datThuMucClient(fchPath.getSelectedFile().getCanonicalFile().toPath());
+            } catch (IOException e) {
+                JOptionPane.showMessageDialog(this, e.getMessage(),
+                        "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    private void uploadTapTin() {
         if (client == null) {
-            txtTrangThai.setText("Chưa đăng nhập");
+            JOptionPane.showMessageDialog(this, "Vui lòng đăng nhập FTP Server trước!",
+                    "Chưa đăng nhập", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        String duongDan = txtDuongDan.getText().trim();
-        String noiLuu = txtLuuTru.getText().trim();
-        if (noiLuu.isEmpty()) {
-            txtTrangThai.setText("Chưa nhập nơi lưu tập tin");
+        if (clientDir == null) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn thư mục Client (Browse) trước!",
+                    "Chưa chọn thư mục", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        String fileName = lstClientPath.getSelectedValue();
+        if (fileName == null || fileName.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Vui lòng chọn một tập tin trong Client's Folder để tải lên!",
+                    "Chưa chọn tập tin", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Path fileNguon = clientDir.resolve(fileName);
+        if (!Files.isRegularFile(fileNguon)) {
+            JOptionPane.showMessageDialog(this,
+                    "Mục đã chọn không phải tập tin: " + fileName,
+                    "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (!dangXuLy.compareAndSet(false, true)) {
+            return;
+        }
+        datTrangThaiNut(false);
         FtpClient phien = client;
         new Thread(() -> {
             try {
-                byte[] duLieu = phien.tai(duongDan);
-                Path dich = Paths.get(noiLuu);
-                Path thuMuc = dich.toAbsolutePath().getParent();
-                if (thuMuc != null) {
-                    Files.createDirectories(thuMuc);
-                }
-                Files.write(dich, duLieu);
-                String noiDung = new String(duLieu, StandardCharsets.UTF_8);
-                String thongBao = "Đã tải " + duLieu.length + " byte, lưu tại "
-                        + dich.toAbsolutePath();
+                byte[] duLieu = Files.readAllBytes(fileNguon);
+                List<String> dsMoi = phien.upload(fileName, duLieu);
                 SwingUtilities.invokeLater(() -> {
-                    txtNoiDung.setText(noiDung);
-                    txtTrangThai.setText(thongBao);
+                    capNhatServerFolder(dsMoi);
+                    dangXuLy.set(false);
+                    datTrangThaiNut(true);
+                    JOptionPane.showMessageDialog(this, "Đã gửi tập tin thành công");
                 });
             } catch (FtpException | IOException e) {
-                SwingUtilities.invokeLater(() -> txtTrangThai.setText("Lỗi: " + e.getMessage()));
-            }
-        }, "FrmFtpClient-tai").start();
-    }
-
-    private void upload() {
-        if (client == null) {
-            txtTrangThai.setText("Chưa đăng nhập");
-            return;
-        }
-        Path nguon = Paths.get(txtFileUpload.getText().trim());
-        String tenServer = txtTenServer.getText().trim();
-        if (tenServer.isEmpty() && nguon.getFileName() != null) {
-            tenServer = nguon.getFileName().toString();
-        }
-        if (tenServer.isEmpty()) {
-            txtTrangThai.setText("Chưa nhập tên tập tin trên server");
-            return;
-        }
-        FtpClient phien = client;
-        String tenCuoi = tenServer;
-        new Thread(() -> {
-            try {
-                if (!Files.isRegularFile(nguon)) {
-                    SwingUtilities.invokeLater(() ->
-                            txtTrangThai.setText("Không tìm thấy file tải lên: " + nguon));
-                    return;
-                }
-                byte[] duLieu = Files.readAllBytes(nguon);
-                List<String> danhSach = phien.upload(tenCuoi, duLieu);
-                String thongBao = "Đã tải lên " + tenCuoi + " (" + duLieu.length
-                        + " byte), server có " + danhSach.size() + " mục";
-                SwingUtilities.invokeLater(() -> txtTrangThai.setText(thongBao));
-            } catch (FtpException | IOException e) {
-                SwingUtilities.invokeLater(() -> txtTrangThai.setText("Lỗi: " + e.getMessage()));
+                SwingUtilities.invokeLater(() -> {
+                    dangXuLy.set(false);
+                    datTrangThaiNut(true);
+                    JOptionPane.showMessageDialog(this, "Gửi tập tin thất bại: " + e.getMessage(),
+                            "Lỗi", JOptionPane.ERROR_MESSAGE);
+                });
             }
         }, "FrmFtpClient-upload").start();
+    }
+
+    private void downloadTapTin() {
+        if (client == null) {
+            JOptionPane.showMessageDialog(this, "Vui lòng đăng nhập FTP Server trước!",
+                    "Chưa đăng nhập", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String fileName = lstPath.getSelectedValue();
+        if (fileName == null || fileName.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Vui lòng chọn một tập tin trong Server Folder để tải xuống!",
+                    "Chưa chọn tập tin", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (clientDir == null) {
+            chonThuMucClient();
+            if (clientDir == null) {
+                return;
+            }
+        }
+        if (!dangXuLy.compareAndSet(false, true)) {
+            return;
+        }
+        datTrangThaiNut(false);
+        FtpClient phien = client;
+        Path thuMucDich = clientDir;
+        new Thread(() -> {
+            try {
+                byte[] duLieu = phien.tai(fileName);
+                Path fileDich = thuMucDich.resolve(fileName);
+                Files.write(fileDich, duLieu);
+                String noiDung = new String(duLieu, StandardCharsets.UTF_8);
+                SwingUtilities.invokeLater(() -> {
+                    capNhatClientFolder();
+                    dangXuLy.set(false);
+                    datTrangThaiNut(true);
+                    hienThiKetQuaTai(fileName, fileDich, duLieu.length, noiDung);
+                });
+            } catch (FtpException | IOException e) {
+                SwingUtilities.invokeLater(() -> {
+                    dangXuLy.set(false);
+                    datTrangThaiNut(true);
+                    JOptionPane.showMessageDialog(this, "Lỗi tải tập tin: " + e.getMessage(),
+                            "Lỗi", JOptionPane.ERROR_MESSAGE);
+                });
+            }
+        }, "FrmFtpClient-download").start();
+    }
+
+    private void hienThiKetQuaTai(String tenFile, Path fileDich, int soByte, String noiDung) {
+        JTextArea area = new JTextArea();
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        String tomTat = noiDung.length() > 4000
+                ? noiDung.substring(0, 4000) + "\n... (đã rút gọn hiển thị)"
+                : noiDung;
+        area.setText("Tập tin: " + tenFile
+                + "\nKích thước: " + soByte + " byte"
+                + "\nĐã lưu tại: " + fileDich.toAbsolutePath()
+                + "\n\n--- Nội dung tập tin ---\n" + tomTat);
+        area.setCaretPosition(0);
+        JScrollPane scroll = new JScrollPane(area);
+        scroll.setPreferredSize(new Dimension(420, 220));
+        JOptionPane.showMessageDialog(this, scroll,
+                "Đã tải tập tin thành công", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void dongClient() {
@@ -141,217 +285,183 @@ public class FrmFtpClient extends javax.swing.JInternalFrame {
         }
     }
 
-    private void thoat() {
-        dongClient();
-        dispose();
-    }
-
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton btnDangNhap;
-    private javax.swing.JButton btnTai;
-    private javax.swing.JButton btnThoat;
-    private javax.swing.JButton btnUpload;
-    private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JLabel lblCong;
-    private javax.swing.JLabel lblDuongDan;
-    private javax.swing.JLabel lblFileUpload;
-    private javax.swing.JLabel lblLuuTai;
-    private javax.swing.JLabel lblMayChu;
-    private javax.swing.JLabel lblPass;
-    private javax.swing.JLabel lblTenServer;
-    private javax.swing.JLabel lblTrangThai;
-    private javax.swing.JLabel lblUser;
-    private javax.swing.JTextArea txtNoiDung;
-    private javax.swing.JTextField txtDuongDan;
-    private javax.swing.JTextField txtFileUpload;
-    private javax.swing.JTextField txtHost;
-    private javax.swing.JTextField txtLuuTru;
-    private javax.swing.JTextField txtPass;
-    private javax.swing.JTextField txtPort;
-    private javax.swing.JTextField txtTenServer;
-    private javax.swing.JTextField txtTrangThai;
-    private javax.swing.JTextField txtUser;
-    // End of variables declaration//GEN-END:variables
-
+    /**
+     * This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always
+     * regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
-        lblMayChu = new javax.swing.JLabel();
-        txtHost = new javax.swing.JTextField();
-        lblCong = new javax.swing.JLabel();
-        txtPort = new javax.swing.JTextField();
+        lblDomain = new javax.swing.JLabel();
+        txtDomain = new javax.swing.JTextField();
+        btnUp = new javax.swing.JButton();
+        btnDownload = new javax.swing.JButton();
+        jSeparator1 = new javax.swing.JSeparator();
         lblUser = new javax.swing.JLabel();
         txtUser = new javax.swing.JTextField();
+        btnLogin = new javax.swing.JButton();
         lblPass = new javax.swing.JLabel();
-        txtPass = new javax.swing.JTextField();
-        btnDangNhap = new javax.swing.JButton();
-        lblDuongDan = new javax.swing.JLabel();
-        txtDuongDan = new javax.swing.JTextField();
-        lblLuuTai = new javax.swing.JLabel();
-        txtLuuTru = new javax.swing.JTextField();
-        btnTai = new javax.swing.JButton();
-        btnThoat = new javax.swing.JButton();
-        lblFileUpload = new javax.swing.JLabel();
-        txtFileUpload = new javax.swing.JTextField();
-        lblTenServer = new javax.swing.JLabel();
-        txtTenServer = new javax.swing.JTextField();
-        btnUpload = new javax.swing.JButton();
+        txtPass = new javax.swing.JPasswordField();
+        btnBrowse = new javax.swing.JButton();
+        lblClientFolder = new javax.swing.JLabel();
+        lblServerFolder = new javax.swing.JLabel();
+        jSplitPane1 = new javax.swing.JSplitPane();
         jScrollPane1 = new javax.swing.JScrollPane();
-        txtNoiDung = new javax.swing.JTextArea();
-        lblTrangThai = new javax.swing.JLabel();
-        txtTrangThai = new javax.swing.JTextField();
+        lstClientPath = new javax.swing.JList<>();
+        jScrollPane2 = new javax.swing.JScrollPane();
+        lstPath = new javax.swing.JList<>();
 
-        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setClosable(true);
-        setTitle("Bài 5.3.6 - FTP client mô phỏng");
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        setTitle("Bài 5.3.6 - FTP Client");
 
-        lblMayChu.setText("Máy chủ:");
+        lblDomain.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        lblDomain.setText("Domain:");
 
-        txtHost.setColumns(12);
-        txtHost.setText("localhost");
+        txtDomain.setColumns(16);
+        txtDomain.setText("Localhost");
 
-        lblCong.setText("Cổng:");
+        btnUp.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        btnUp.setText("up");
 
-        txtPort.setColumns(6);
-        txtPort.setText("10000");
+        btnDownload.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        btnDownload.setText("download");
 
-        lblUser.setText("User:");
+        lblUser.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        lblUser.setText("user");
 
-        txtUser.setColumns(12);
+        txtUser.setColumns(28);
 
-        lblPass.setText("Pass:");
+        btnLogin.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        btnLogin.setText("Login");
 
-        txtPass.setColumns(12);
+        lblPass.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        lblPass.setText("Pass");
 
-        btnDangNhap.setText("Đăng nhập");
+        txtPass.setColumns(28);
 
-        lblDuongDan.setText("Đường dẫn:");
+        btnBrowse.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        btnBrowse.setText("Browse");
 
-        txtDuongDan.setColumns(20);
-        txtDuongDan.setText("hello.txt");
+        lblClientFolder.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        lblClientFolder.setText("Client's Folder");
 
-        lblLuuTai.setText("Lưu tại:");
+        lblServerFolder.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        lblServerFolder.setText("Server Folder");
 
-        txtLuuTru.setColumns(20);
-        txtLuuTru.setText("ftp-download.txt");
+        jSplitPane1.setDividerLocation(165);
 
-        btnTai.setText("Tải file");
+        lstClientPath.setModel(new javax.swing.AbstractListModel<String>() {
+            String[] strings = {  };
+            public int getSize() { return strings.length; }
+            public String getElementAt(int i) { return strings[i]; }
+        });
+        jScrollPane1.setViewportView(lstClientPath);
 
-        btnThoat.setText("Thoát");
+        jSplitPane1.setLeftComponent(jScrollPane1);
 
-        lblFileUpload.setText("File tải lên:");
+        lstPath.setModel(new javax.swing.AbstractListModel<String>() {
+            String[] strings = {  };
+            public int getSize() { return strings.length; }
+            public String getElementAt(int i) { return strings[i]; }
+        });
+        jScrollPane2.setViewportView(lstPath);
 
-        txtFileUpload.setColumns(20);
-        txtFileUpload.setText("upload.txt");
-
-        lblTenServer.setText("Tên trên server:");
-
-        txtTenServer.setColumns(14);
-
-        btnUpload.setText("Tải lên (Upload)");
-
-        txtNoiDung.setColumns(46);
-        txtNoiDung.setRows(12);
-        txtNoiDung.setEditable(false);
-        txtNoiDung.setLineWrap(true);
-        jScrollPane1.setViewportView(txtNoiDung);
-
-        lblTrangThai.setText("Trạng thái:");
-
-        txtTrangThai.setEditable(false);
+        jSplitPane1.setRightComponent(jScrollPane2);
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(jSeparator1)
+            .addGroup(layout.createSequentialGroup()
+                .addGap(38, 38, 38)
+                .addComponent(lblDomain)
+                .addGap(28, 28, 28)
+                .addComponent(txtDomain, javax.swing.GroupLayout.PREFERRED_SIZE, 180, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(30, 30, 30)
+                .addComponent(btnUp, javax.swing.GroupLayout.PREFERRED_SIZE, 68, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(24, 24, 24)
+                .addComponent(btnDownload, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap(74, Short.MAX_VALUE))
+            .addGroup(layout.createSequentialGroup()
+                .addGap(16, 16, 16)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(lblUser)
+                    .addComponent(lblPass))
+                .addGap(28, 28, 28)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(txtUser)
+                    .addComponent(txtPass))
+                .addGap(24, 24, 24)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                    .addComponent(btnLogin, javax.swing.GroupLayout.DEFAULT_SIZE, 90, Short.MAX_VALUE)
+                    .addComponent(btnBrowse, javax.swing.GroupLayout.DEFAULT_SIZE, 90, Short.MAX_VALUE))
+                .addGap(16, 16, 16))
             .addGroup(layout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jSplitPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 596, Short.MAX_VALUE)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblMayChu)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtHost, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblCong)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtPort, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblUser)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtUser, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblPass)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtPass, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnDangNhap))
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblDuongDan)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtDuongDan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblLuuTai)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtLuuTru, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnTai)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnThoat))
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblFileUpload)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtFileUpload, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblTenServer)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtTenServer, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnUpload))
-                    .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 640, Short.MAX_VALUE)
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblTrangThai)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtTrangThai, javax.swing.GroupLayout.DEFAULT_SIZE, 300, Short.MAX_VALUE)))
+                        .addComponent(lblClientFolder)
+                        .addGap(84, 84, 84)
+                        .addComponent(lblServerFolder)
+                        .addGap(0, 0, Short.MAX_VALUE)))
                 .addContainerGap())
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
+                .addGap(12, 12, 12)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblMayChu)
-                    .addComponent(txtHost, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblCong)
-                    .addComponent(txtPort, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lblDomain)
+                    .addComponent(txtDomain, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(btnUp)
+                    .addComponent(btnDownload))
+                .addGap(10, 10, 10)
+                .addComponent(jSeparator1, javax.swing.GroupLayout.PREFERRED_SIZE, 6, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblUser)
                     .addComponent(txtUser, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(btnLogin))
+                .addGap(6, 6, 6)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblPass)
                     .addComponent(txtPass, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnDangNhap))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                    .addComponent(btnBrowse))
+                .addGap(8, 8, 8)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblDuongDan)
-                    .addComponent(txtDuongDan, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblLuuTai)
-                    .addComponent(txtLuuTru, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnTai)
-                    .addComponent(btnThoat))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblFileUpload)
-                    .addComponent(txtFileUpload, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblTenServer)
-                    .addComponent(txtTenServer, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnUpload))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 180, Short.MAX_VALUE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblTrangThai)
-                    .addComponent(txtTrangThai, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(lblClientFolder)
+                    .addComponent(lblServerFolder))
+                .addGap(4, 4, 4)
+                .addComponent(jSplitPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 270, Short.MAX_VALUE)
                 .addContainerGap())
         );
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JButton btnBrowse;
+    private javax.swing.JButton btnDownload;
+    private javax.swing.JButton btnLogin;
+    private javax.swing.JButton btnUp;
+    private javax.swing.JScrollPane jScrollPane1;
+    private javax.swing.JScrollPane jScrollPane2;
+    private javax.swing.JSeparator jSeparator1;
+    private javax.swing.JSplitPane jSplitPane1;
+    private javax.swing.JLabel lblClientFolder;
+    private javax.swing.JLabel lblDomain;
+    private javax.swing.JLabel lblPass;
+    private javax.swing.JLabel lblServerFolder;
+    private javax.swing.JLabel lblUser;
+    private javax.swing.JList<String> lstClientPath;
+    private javax.swing.JList<String> lstPath;
+    private javax.swing.JTextField txtDomain;
+    private javax.swing.JPasswordField txtPass;
+    private javax.swing.JTextField txtUser;
+    // End of variables declaration//GEN-END:variables
 }

@@ -5,6 +5,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.UnknownHostException;
 
 /** Bai 5.3.5: doc thong tin socket cuc bo va socket ket noi toi may chu. */
 public final class SocketInfo {
@@ -36,8 +37,14 @@ public final class SocketInfo {
     }
 
     public static String thongTinKetNoi(String host, int port, int timeoutMs) throws IOException {
+        if (host == null || host.trim().isEmpty()) {
+            throw new UnknownHostException("Chưa nhập tên miền hoặc địa chỉ IP");
+        }
+        if (port < 1 || port > 65535) {
+            throw new IllegalArgumentException("Cổng phải trong khoảng 1..65535");
+        }
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(host, port), timeoutMs);
+            socket.connect(new InetSocketAddress(host.trim(), port), timeoutMs);
             StringBuilder ketQua = new StringBuilder();
             ketQua.append("Socket cục bộ: ")
                     .append(socket.getLocalAddress().getHostAddress())

@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,10 +21,13 @@ public class FtpClient implements Closeable {
     private List<String> danhSachGoc = List.of();
 
     public FtpClient(String host, int port, int timeoutMs) throws IOException {
+        if (host == null || host.trim().isEmpty()) {
+            throw new UnknownHostException("Chưa nhập địa chỉ Domain");
+        }
         socket = new Socket();
         int timeout = Math.max(1000, timeoutMs);
         try {
-            socket.connect(new InetSocketAddress(host, port), timeout);
+            socket.connect(new InetSocketAddress(host.trim(), port), timeout);
             socket.setSoTimeout(timeout);
             in = socket.getInputStream();
             out = socket.getOutputStream();

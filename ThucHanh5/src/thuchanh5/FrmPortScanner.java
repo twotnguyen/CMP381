@@ -3,178 +3,187 @@ package thuchanh5;
 import java.io.IOException;
 import java.net.UnknownHostException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-/** Bai 5.3.4: nhap host va khoang cong, hien cac cong dang mo. */
+/**
+ * Bai 5.3.4: kiem tra cac cong hoat dong (1024..65535) cua may chu bat ky
+ * (giao dien khop hinh trang 65 cua giao trinh).
+ */
 public class FrmPortScanner extends javax.swing.JInternalFrame {
 
+    private final int tuPort;
+    private final int denPort;
+    private final int timeoutMs;
+    private final AtomicBoolean dangQuet = new AtomicBoolean(false);
+    private final AtomicBoolean daHuy = new AtomicBoolean(false);
+
     public FrmPortScanner() {
-        initComponents();
-        btnQuet.addActionListener(e -> quet());
-        btnThoat.addActionListener(e -> dispose());
+        this(PortScanner.PORT_BAT_DAU_SACH, PortScanner.PORT_KET_THUC_SACH, 60);
     }
 
-    private void quet() {
-        int tu;
-        int den;
-        try {
-            tu = Integer.parseInt(txtTuPort.getText().trim());
-            den = Integer.parseInt(txtDenPort.getText().trim());
-        } catch (NumberFormatException e) {
-            txtKetQua.setText("Khoảng cổng không hợp lệ");
-            txtTrangThai.setText("Nhập số nguyên cho khoảng cổng");
+    public FrmPortScanner(int tuPort, int denPort, int timeoutMs) {
+        this.tuPort = tuPort;
+        this.denPort = denPort;
+        this.timeoutMs = timeoutMs;
+        initComponents();
+        btnKiemTra.addActionListener(e -> xuLyKiemTra());
+        btnDong.addActionListener(e -> dispose());
+    }
+
+    @Override
+    public void dispose() {
+        daHuy.set(true);
+        super.dispose();
+    }
+
+    private void xuLyKiemTra() {
+        if (dangQuet.get()) {
+            daHuy.set(true);
+            btnKiemTra.setEnabled(false);
             return;
         }
-        String host = txtHost.getText().trim();
-        // Quet cong chay o luong canh, khong chan EDT.
+        String domain = txtDomain.getText().trim();
+        if (domain.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Vui lòng nhập tên miền hoặc địa chỉ IP!",
+                    "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            txtDomain.requestFocus();
+            return;
+        }
+        dangQuet.set(true);
+        daHuy.set(false);
+        txtPorts.setText("");
+        btnKiemTra.setText("Dừng");
+
+        // Quet cong song song o luong nen, cap nhat dan ket qua len txtPorts.
         new Thread(() -> {
             try {
-                List<Integer> congMo = PortScanner.quet(host, tu, den);
-                StringBuilder noiDung = new StringBuilder();
-                for (Integer cong : congMo) {
-                    noiDung.append(cong).append('\n');
-                }
-                String ketQua = congMo.isEmpty() ? "Không tìm thấy cổng mở" : noiDung.toString();
-                String trangThai = "Tìm thấy " + congMo.size() + " cổng mở";
+                List<Integer> congMo = PortScanner.quetCoCallback(
+                        domain, tuPort, denPort, timeoutMs, daHuy::get,
+                        port -> SwingUtilities.invokeLater(() -> txtPorts.append(port + "\n")));
                 SwingUtilities.invokeLater(() -> {
-                    txtKetQua.setText(ketQua);
-                    txtTrangThai.setText(trangThai);
-                });
-            } catch (IllegalArgumentException e) {
-                SwingUtilities.invokeLater(() -> {
-                    txtKetQua.setText("Khoảng cổng không hợp lệ");
-                    txtTrangThai.setText(e.getMessage());
+                    if (congMo.isEmpty() && !daHuy.get()) {
+                        txtPorts.setText("Không tìm thấy port hoạt động");
+                    }
+                    ketThucQuet();
                 });
             } catch (UnknownHostException e) {
                 SwingUtilities.invokeLater(() -> {
-                    txtKetQua.setText("Không tìm thấy máy: " + host);
-                    txtTrangThai.setText("Kiểm tra lại tên miền hoặc địa chỉ IP");
+                    ketThucQuet();
+                    JOptionPane.showMessageDialog(this,
+                            "Không tìm thấy máy chủ: " + domain,
+                            "Lỗi", JOptionPane.ERROR_MESSAGE);
                 });
-            } catch (IOException e) {
+            } catch (IOException | IllegalArgumentException e) {
                 SwingUtilities.invokeLater(() -> {
-                    txtKetQua.setText("Lỗi quét cổng: " + e.getMessage());
-                    txtTrangThai.setText("Lỗi kết nối");
+                    ketThucQuet();
+                    JOptionPane.showMessageDialog(this,
+                            "Lỗi kiểm tra cổng: " + e.getMessage(),
+                            "Lỗi", JOptionPane.ERROR_MESSAGE);
                 });
             }
         }, "FrmPortScanner-quet").start();
     }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton btnQuet;
-    private javax.swing.JButton btnThoat;
-    private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JLabel lblDenPort;
-    private javax.swing.JLabel lblMayChu;
-    private javax.swing.JLabel lblTrangThai;
-    private javax.swing.JLabel lblTuPort;
-    private javax.swing.JTextField txtDenPort;
-    private javax.swing.JTextField txtHost;
-    private javax.swing.JTextArea txtKetQua;
-    private javax.swing.JTextField txtTrangThai;
-    private javax.swing.JTextField txtTuPort;
-    // End of variables declaration//GEN-END:variables
+    private void ketThucQuet() {
+        dangQuet.set(false);
+        btnKiemTra.setText("Kiểm tra");
+        btnKiemTra.setEnabled(true);
+    }
 
+    /**
+     * This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always
+     * regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
-        lblMayChu = new javax.swing.JLabel();
-        txtHost = new javax.swing.JTextField();
-        lblTuPort = new javax.swing.JLabel();
-        txtTuPort = new javax.swing.JTextField();
-        lblDenPort = new javax.swing.JLabel();
-        txtDenPort = new javax.swing.JTextField();
-        btnQuet = new javax.swing.JButton();
-        btnThoat = new javax.swing.JButton();
+        lblDomain = new javax.swing.JLabel();
+        txtDomain = new javax.swing.JTextField();
+        lblDanhSach = new javax.swing.JLabel();
+        btnKiemTra = new javax.swing.JButton();
         jScrollPane1 = new javax.swing.JScrollPane();
-        txtKetQua = new javax.swing.JTextArea();
-        lblTrangThai = new javax.swing.JLabel();
-        txtTrangThai = new javax.swing.JTextField();
+        txtPorts = new javax.swing.JTextArea();
+        btnDong = new javax.swing.JButton();
 
-        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setClosable(true);
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("Bài 5.3.4 - Quét cổng");
 
-        lblMayChu.setText("Máy chủ:");
+        lblDomain.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        lblDomain.setText("Tên miền của máy kiểm tra:");
 
-        txtHost.setColumns(16);
-        txtHost.setText("localhost");
+        txtDomain.setColumns(20);
+        txtDomain.setText("localhost");
 
-        lblTuPort.setText("Từ cổng:");
+        lblDanhSach.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        lblDanhSach.setText("Danh sách port hoạt động");
 
-        txtTuPort.setColumns(6);
-        txtTuPort.setText("1024");
+        btnKiemTra.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        btnKiemTra.setText("Kiểm tra");
 
-        lblDenPort.setText("Đến cổng:");
+        txtPorts.setEditable(false);
+        txtPorts.setColumns(36);
+        txtPorts.setLineWrap(true);
+        txtPorts.setRows(10);
+        jScrollPane1.setViewportView(txtPorts);
 
-        txtDenPort.setColumns(6);
-        txtDenPort.setText("1100");
-
-        btnQuet.setText("Quét");
-
-        btnThoat.setText("Thoát");
-
-        txtKetQua.setColumns(40);
-        txtKetQua.setRows(12);
-        txtKetQua.setEditable(false);
-        txtKetQua.setLineWrap(true);
-        jScrollPane1.setViewportView(txtKetQua);
-
-        lblTrangThai.setText("Trạng thái:");
-
-        txtTrangThai.setEditable(false);
+        btnDong.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        btnDong.setText("Đóng");
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
+                .addGap(20, 20, 20)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 420, Short.MAX_VALUE)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblMayChu)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtHost, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblTuPort)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtTuPort, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblDenPort)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtDenPort, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnQuet)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnThoat))
-                    .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 480, Short.MAX_VALUE)
+                        .addComponent(lblDomain)
+                        .addGap(14, 14, 14)
+                        .addComponent(txtDomain))
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(lblTrangThai)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(txtTrangThai, javax.swing.GroupLayout.DEFAULT_SIZE, 300, Short.MAX_VALUE)))
-                .addContainerGap())
+                        .addComponent(lblDanhSach)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                        .addComponent(btnKiemTra, javax.swing.GroupLayout.PREFERRED_SIZE, 96, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
+                        .addGap(0, 0, Short.MAX_VALUE)
+                        .addComponent(btnDong, javax.swing.GroupLayout.PREFERRED_SIZE, 84, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addGap(20, 20, 20))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
+                .addGap(18, 18, 18)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblMayChu)
-                    .addComponent(txtHost, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblTuPort)
-                    .addComponent(txtTuPort, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(lblDenPort)
-                    .addComponent(txtDenPort, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnQuet)
-                    .addComponent(btnThoat))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 200, Short.MAX_VALUE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                    .addComponent(lblDomain)
+                    .addComponent(txtDomain, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(14, 14, 14)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(lblTrangThai)
-                    .addComponent(txtTrangThai, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addContainerGap())
+                    .addComponent(lblDanhSach)
+                    .addComponent(btnKiemTra))
+                .addGap(10, 10, 10)
+                .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 175, Short.MAX_VALUE)
+                .addGap(14, 14, 14)
+                .addComponent(btnDong)
+                .addGap(16, 16, 16))
         );
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JButton btnDong;
+    private javax.swing.JButton btnKiemTra;
+    private javax.swing.JScrollPane jScrollPane1;
+    private javax.swing.JLabel lblDanhSach;
+    private javax.swing.JLabel lblDomain;
+    private javax.swing.JTextField txtDomain;
+    private javax.swing.JTextArea txtPorts;
+    // End of variables declaration//GEN-END:variables
 }
