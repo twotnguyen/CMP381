@@ -9,6 +9,8 @@ import java.util.concurrent.CountDownLatch;
 /** Bai 5.3.2: server da luong tinh toan hai so nguyen theo phep toan. */
 public class TcpCalculatorServer extends MultiThreadServer {
 
+    /** Cong mac dinh (tach khoi 1234 cua bai 5.3.1 de mo dong thoi trong ThucHanh5). */
+    public static final int PORT = 1235;
     public static final String LOI_CHIA_ZERO = "Không thể chia cho 0";
     public static final String LOI_PHEP_TOAN = "Phép toán không hợp lệ";
     public static final String LOI_SO_NGUYEN = "Số nguyên không hợp lệ";
@@ -42,7 +44,7 @@ public class TcpCalculatorServer extends MultiThreadServer {
 
     /** Chay server doc lap: java thuchanh5.TcpCalculatorServer [cong]. */
     public static void main(String[] args) throws Exception {
-        int port = args.length > 0 ? Integer.parseInt(args[0]) : 5002;
+        int port = args.length > 0 ? Integer.parseInt(args[0]) : PORT;
         try (TcpCalculatorServer server = new TcpCalculatorServer(port)) {
             server.batDau();
             System.out.println("May tinh TCP dang chay tren cong " + server.port());
@@ -55,14 +57,32 @@ public class TcpCalculatorServer extends MultiThreadServer {
         InputStream in = client.getInputStream();
         OutputStream out = client.getOutputStream();
         while (true) {
-            String dongA = SocketIO.docDong(in);
-            if (dongA == null) {
+            String dong1 = SocketIO.docDong(in);
+            if (dong1 == null) {
                 return;
             }
-            String dongB = SocketIO.docDong(in);
-            String phepToan = SocketIO.docDong(in);
-            if (dongB == null || phepToan == null) {
-                return;
+            String dongA;
+            String dongB;
+            String phepToan;
+            if (dong1.contains("@")) {
+                // Giao thuc trong sach: so1@pheptoan@so2 tren 1 dong.
+                String[] phan = dong1.trim().split("@", -1);
+                if (phan.length != 3) {
+                    SocketIO.ghiDong(out, LOI_SO_NGUYEN);
+                    out.flush();
+                    continue;
+                }
+                dongA = phan[0];
+                phepToan = phan[1];
+                dongB = phan[2];
+            } else {
+                // Ho tro ca dang 3 dong (so1 / so2 / phepToan).
+                dongA = dong1;
+                dongB = SocketIO.docDong(in);
+                phepToan = SocketIO.docDong(in);
+                if (dongB == null || phepToan == null) {
+                    return;
+                }
             }
             String ketQua;
             try {

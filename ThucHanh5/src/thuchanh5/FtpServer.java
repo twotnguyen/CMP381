@@ -25,6 +25,9 @@ import java.util.concurrent.CountDownLatch;
  */
 public class FtpServer implements Closeable {
 
+    /** Cong mac dinh theo sach (5.3.6). */
+    public static final int PORT = 10000;
+
     private final ServerSocket serverSocket;
     private final FtpXacThuc xacThuc;
     private final Thread luong;
@@ -295,7 +298,7 @@ public class FtpServer implements Closeable {
 
     /** Chay FTP server doc lap: java thuchanh5.FtpServer [cong]. */
     public static void main(String[] args) throws Exception {
-        int port = args.length > 0 ? Integer.parseInt(args[0]) : 10000;
+        int port = args.length > 0 ? Integer.parseInt(args[0]) : PORT;
         try (FtpServer server = new FtpServer(port, new FtpAuthDatabase())) {
             server.batDau();
             System.out.println("FTP server dang chay tren cong " + server.port());

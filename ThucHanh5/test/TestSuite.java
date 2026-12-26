@@ -139,7 +139,17 @@ public class TestSuite {
                 out.write("abc\n5\n+\n".getBytes(StandardCharsets.UTF_8));
                 out.flush();
                 String traLoi = SocketIO.docDong(socket.getInputStream());
-                check("5.3.2 so nguyen sai tra ve thong bao",
+                check("5.3.2 so nguyen sai (3 dong) tra ve thong bao",
+                        "Số nguyên không hợp lệ".equals(traLoi));
+            }
+
+            try (Socket socket = new Socket("127.0.0.1", server.port())) {
+                socket.setSoTimeout(3000);
+                OutputStream out = socket.getOutputStream();
+                out.write("abc@+@5\n".getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                String traLoi = SocketIO.docDong(socket.getInputStream());
+                check("5.3.2 so nguyen sai (a@op@b) tra ve thong bao",
                         "Số nguyên không hợp lệ".equals(traLoi));
             }
         }
@@ -183,6 +193,33 @@ public class TestSuite {
             binh.dong();
             check("5.3.3 dong peer ngat ket noi", !binh.daKetNoi());
         }
+
+        // Kiem tra TcpChatService (mo hinh ThreadChat trong sach).
+        List<String> nhanA = new CopyOnWriteArrayList<>();
+        List<String> nhanB = new CopyOnWriteArrayList<>();
+        try (TcpChatService a = new TcpChatService(0, nhanA::add);
+                TcpChatService b = new TcpChatService(0, nhanB::add)) {
+            a.batDau();
+            b.batDau();
+            check("5.3.3 TcpChatService mo cong lang nghe", a.port() > 0 && b.port() > 0);
+            String daGui = TcpChatService.gui("127.0.0.1:" + b.port(), 1236, "An", "xin chao Binh");
+            check("5.3.3 TcpChatService gui dung dinh dang nick", "An: xin chao Binh".equals(daGui));
+            check("5.3.3 TcpChatService B nhan tin tu A", doiCho(nhanB, "An: xin chao Binh", 3000));
+            TcpChatService.gui("127.0.0.1", a.port(), "Binh", "chao lai An");
+            check("5.3.3 TcpChatService A nhan tin tu B", doiCho(nhanA, "Binh: chao lai An", 3000));
+
+            boolean loiHostRong = false;
+            try {
+                TcpChatService.gui("   ", 1236, "An", "hi");
+            } catch (java.net.UnknownHostException e) {
+                loiHostRong = true;
+            }
+            check("5.3.3 TcpChatService chan host rong", loiHostRong);
+
+            try (TcpChatService tuDong = TcpChatService.moCongTuDong(a.port(), 5, s -> { })) {
+                check("5.3.3 moCongTuDong doi cong khi cong ban", tuDong.port() != a.port());
+            }
+        }
     }
 
     private static void kiemTraQuetCong() throws Exception {
@@ -211,6 +248,14 @@ public class TestSuite {
             loiGioiHan = true;
         }
         check("5.3.4 cong vuot 65535 bao loi", loiGioiHan);
+
+        boolean loiHostRong = false;
+        try {
+            PortScanner.quet("", 1024, 1025, 50);
+        } catch (java.net.UnknownHostException e) {
+            loiHostRong = true;
+        }
+        check("5.3.4 chan domain rong", loiHostRong);
     }
 
     private static void kiemTraSocketInfo() throws Exception {
@@ -235,6 +280,14 @@ public class TestSuite {
             baoLoi = true;
         }
         check("5.3.5 ket noi cong dong bao loi", baoLoi);
+
+        boolean loiHostRong = false;
+        try {
+            SocketInfo.thongTinKetNoi("  ", 80, 300);
+        } catch (java.net.UnknownHostException e) {
+            loiHostRong = true;
+        }
+        check("5.3.5 chan host rong", loiHostRong);
     }
 
     private static void kiemTraFtp(Path tmp) throws Exception {
@@ -409,7 +462,7 @@ public class TestSuite {
     private static void kiemTraForm() {
         check("form 5.3.1 UpperCase khoi tao", khoiTao(FrmUpperCase::new));
         check("form 5.3.2 Calculator khoi tao", khoiTao(FrmCalculator::new));
-        check("form 5.3.3 Chat khoi tao", khoiTao(FrmChat::new));
+        check("form 5.3.3 Chat khoi tao", khoiTao(() -> new FrmChat(0, false)));
         check("form 5.3.4 PortScanner khoi tao", khoiTao(FrmPortScanner::new));
         check("form 5.3.5 SocketInfo khoi tao", khoiTao(FrmSocketInfo::new));
         check("form 5.3.6 FtpServer khoi tao", khoiTao(FrmFtpServer::new));
@@ -418,7 +471,11 @@ public class TestSuite {
 
     private static boolean khoiTao(java.util.concurrent.Callable<Object> tao) {
         try {
-            return tao.call() != null;
+            Object obj = tao.call();
+            if (obj instanceof javax.swing.JInternalFrame f) {
+                f.dispose();
+            }
+            return obj != null;
         } catch (Throwable t) {
             System.out.println("   loi: " + t);
             return false;
