@@ -4,7 +4,7 @@ Hướng dẫn cho agent (và người) làm bài lab CMP381. Đọc file này t
 
 ## 1. Tổng quan
 
-- Repo chứa bài thực hành CMP381 (Java Swing + mạng). Mỗi buổi lab là một thư mục `ThucHanhN/` là một NetBeans project độc lập.
+- Repo chứa bài thực hành CMP381 (Java Swing + mạng). Mỗi buổi lab là một thư mục `ThucHanhN/` là một NetBeans project độc lập (riêng `ThucHanh5/`, `ThucHanh6/` và `ThucHanh7/` là thư mục gom nhóm chứa các project NetBeans tách lẻ theo từng bài trong sách).
 - Đề bài gốc: `CMP381.md` (bản text, có marker `<!-- trang N -->`) và `CMP381.pdf`. Hình minh họa: `hinh-anh/trangN_hinh-M.png`.
 - Trạng thái hiện tại: `ThucHanh2/` .. `ThucHanh7/` đều có trong working tree (nhánh `bai7-rmi`) và đã có build + TestSuite headless pass; kết quả kiểm thử CUA được ghi trong `TEST_CASES.md` từng bài. `ThucHanh1/` không có trong working tree (có thể khôi phục từ git history nếu cần tham chiếu).
 
