@@ -13,13 +13,14 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * De 1: TCP Server tuan tu — chi phuc vu 1 client tai 1 thoi diem.
- * Cac client khac ket noi trong luc server dang ban se doi den khi client
- * hien tai go "exit" hoac ngat ket noi. Server luon chay du tat ca client thoat.
+ * Khi client 1 dang ket noi, client 2 van gui duoc du lieu vao bo dem TCP
+ * nhung se doi; ngay khi client 1 go "exit" hoac ngat ket noi, server chap nhan
+ * client 2 va xu ly ngay chuoi client 2 da gui truoc do.
+ * Server luon nhan ket noi moi du tat ca client truoc da thoat.
  */
 public class BinaryServer implements Closeable {
 
     public static final int DEFAULT_PORT = 5011;
-    public static final String READY_SIGNAL = "READY";
 
     private final ServerSocket serverSocket;
     private volatile boolean dangChay = true;
@@ -53,11 +54,11 @@ public class BinaryServer implements Closeable {
 
     private void vongLap() {
         int demClient = 0;
-        while (dangChay) {
+        while (dangChay) { 
             Socket client;
             try {
                 // Chi goi accept() sau khi client truoc da ket thuc -> moi thoi diem 1 client.
-                client = serverSocket.accept();
+                client = serverSocket.accept(); // hang doi cua hdh
             } catch (IOException e) {
                 break;
             }
@@ -67,7 +68,7 @@ public class BinaryServer implements Closeable {
             try (Socket s = client) {
                 xuLyMotClient(s);
             } catch (IOException e) {
-                // Client dong dot ngot: bo qua de server tiep tuc phuc vu client tiep theo.
+                // Client ngat dot ngot: bo qua de server tiep tuc phuc vu client tiep theo.
             } finally {
                 clientHienTai = null;
                 System.out.println("Client #" + ma + " da ket thuc.");
@@ -81,13 +82,10 @@ public class BinaryServer implements Closeable {
         PrintWriter out = new PrintWriter(
                 new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
 
-        // Bao cho client biet da den luot phuc vu (client khac dang doi se chua nhan tin hieu nay).
-        out.println(READY_SIGNAL);
-
         String dong;
         while (dangChay && (dong = in.readLine()) != null) {
             if (BinaryConverter.laLenhThoat(dong)) {
-                break;
+                break; // Thoát vòng lặp khi client gõ "exit"
             }
             String ketQua = BinaryConverter.doiSangNhiPhan(dong);
             out.println(ketQua);

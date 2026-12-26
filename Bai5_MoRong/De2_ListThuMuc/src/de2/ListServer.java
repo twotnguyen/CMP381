@@ -35,7 +35,7 @@ public class ListServer implements Closeable {
         this.serverSocket = new ServerSocket();
         this.serverSocket.setReuseAddress(true);
         this.serverSocket.bind(new InetSocketAddress(port));
-        this.pool = Executors.newCachedThreadPool(r -> {
+        this.pool = Executors.newCachedThreadPool(r -> {  // Khởi tạo "hồ chứa luồng" (Thread Pool) — trong Constructor
             Thread t = new Thread(r, "ListServer-client");
             t.setDaemon(true);
             return t;
@@ -68,10 +68,10 @@ public class ListServer implements Closeable {
                 break;
             }
             cacClient.add(client);
-            pool.execute(() -> xuLyClient(client));
+            pool.execute(() -> xuLyClient(client)); // xu ly da luong
         }
     }
-
+    // chay song song tren moi luong
     private void xuLyClient(Socket client) {
         try (Socket s = client) {
             BufferedReader in = new BufferedReader(
@@ -84,9 +84,9 @@ public class ListServer implements Closeable {
                     break;
                 }
                 List<String> ketQua = DirectoryLister.xuLyLenh(cauLenh);
-                out.println(ketQua.size());
-                for (String dong : ketQua) {
-                    out.println(dong);
+                out.println(ketQua.size()); // Dòng đầu tiên luôn là số lượng dòng sắp gửi
+                for (String dong : ketQua) { 
+                    out.println(dong); // Gửi đúng số dòng đó
                 }
             }
         } catch (IOException e) {

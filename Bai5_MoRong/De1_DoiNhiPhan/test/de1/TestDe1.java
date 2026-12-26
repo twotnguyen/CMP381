@@ -15,7 +15,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/** Test headless cho De 1: doi so nguyen sang nhi phan & hang doi tuan tu 1 client. */
+/** Test headless cho De 1: doi so nguyen sang nhi phan & client 2 gui truoc, doi client 1 exit. */
 public class TestDe1 {
 
     private static int pass;
@@ -57,64 +57,63 @@ public class TestDe1 {
             server.batDauNen();
             int port = server.port();
 
-            // 1. Phien client tuong tac day du qua BinaryClient.chayPhien
+            // 1. Phien client don: tra ket qua ngay, khong in thong bao phai cho
             String input = "10\nabc\n-5\nexit\n";
             ByteArrayOutputStream outBuf = new ByteArrayOutputStream();
             BinaryClient.chayPhien("127.0.0.1", port,
                     new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
-                    new PrintStream(outBuf, true, StandardCharsets.UTF_8));
+                    new PrintStream(outBuf, true, StandardCharsets.UTF_8), 300);
             String outText = outBuf.toString(StandardCharsets.UTF_8);
-            check("client nhan 1010 cho 10", outText.contains("Kết quả: 1010"));
-            check("client nhan thong bao loi cho abc",
+            check("client 1 nhan 1010 cho 10", outText.contains("Kết quả: 1010"));
+            check("client 1 nhan thong bao loi cho abc",
                     outText.contains("Kết quả: không phải là số nguyên"));
-            check("client nhan -101 cho -5", outText.contains("Kết quả: -101"));
-            check("client thoat khi go exit", outText.contains("Đã thoát chương trình client"));
+            check("client 1 nhan -101 cho -5", outText.contains("Kết quả: -101"));
+            check("client 1 khong bi in thong bao cho khi server ranh",
+                    !outText.contains(BinaryClient.THONG_BAO_CHO));
+            check("client 1 thoat khi go exit", outText.contains("Đã thoát chương trình client"));
 
-            // 2. Kiem tra 1 client tai 1 thoi diem: client 2 phai doi den khi client 1 ket thuc
+            // 2. Client 1 dang giu ket noi -> Client 2 nhap & gui "13" + "exit":
+            //    Client 2 chua ra ket qua lien, in thong bao phai cho;
+            //    khi Client 1 go exit thi server xu ly ngay "13" -> "1101" cho Client 2.
             try (Socket c1 = new Socket("127.0.0.1", port)) {
                 c1.setSoTimeout(3000);
                 BufferedReader in1 = new BufferedReader(
                         new InputStreamReader(c1.getInputStream(), StandardCharsets.UTF_8));
                 PrintWriter out1 = new PrintWriter(
                         new OutputStreamWriter(c1.getOutputStream(), StandardCharsets.UTF_8), true);
-                check("client 1 nhan READY ngay", BinaryServer.READY_SIGNAL.equals(in1.readLine()));
 
+                // Dam bao Server da accept Client 1 truoc khi Client 2 ket noi
+                out1.println("7");
+                check("client 1 hoat dong truoc (7 -> 111)", "111".equals(in1.readLine()));
+
+                ByteArrayOutputStream out2Buf = new ByteArrayOutputStream();
                 ExecutorService pool = Executors.newSingleThreadExecutor();
                 try {
                     Future<String> ketQuaC2 = pool.submit(() -> {
-                        try (Socket c2 = new Socket("127.0.0.1", port)) {
-                            c2.setSoTimeout(5000);
-                            BufferedReader in2 = new BufferedReader(
-                                    new InputStreamReader(c2.getInputStream(), StandardCharsets.UTF_8));
-                            PrintWriter out2 = new PrintWriter(
-                                    new OutputStreamWriter(c2.getOutputStream(), StandardCharsets.UTF_8), true);
-                            String ready = in2.readLine();
-                            if (!BinaryServer.READY_SIGNAL.equals(ready)) {
-                                return "BAD_READY:" + ready;
-                            }
-                            out2.println("5");
-                            String res = in2.readLine();
-                            out2.println("exit");
-                            return res;
-                        }
+                        BinaryClient.chayPhien("127.0.0.1", port,
+                                new ByteArrayInputStream("13\nexit\n".getBytes(StandardCharsets.UTF_8)),
+                                new PrintStream(out2Buf, true, StandardCharsets.UTF_8), 150);
+                        return out2Buf.toString(StandardCharsets.UTF_8);
                     });
 
                     boolean client2DangDoi = false;
                     try {
-                        ketQuaC2.get(350, TimeUnit.MILLISECONDS);
+                        ketQuaC2.get(400, TimeUnit.MILLISECONDS);
                     } catch (TimeoutException e) {
                         client2DangDoi = true;
                     }
-                    check("client 2 phai doi khi client 1 dang ket noi", client2DangDoi);
+                    check("client 2 chua nhan ket qua khi client 1 chua exit", client2DangDoi);
+                    check("client 2 hien thong bao phai cho trong luc doi",
+                            out2Buf.toString(StandardCharsets.UTF_8)
+                                    .contains(BinaryClient.THONG_BAO_CHO));
 
-                    // Client 1 gui 1 lenh roi exit
-                    out1.println("7");
-                    check("client 1 van hoat dong binh thuong (7 -> 111)", "111".equals(in1.readLine()));
+                    // Client 1 exit -> server nhan va xu ly luon chuoi "13" client 2 da gui truoc do
                     out1.println("exit");
                     c1.close();
 
                     String kq2 = ketQuaC2.get(5, TimeUnit.SECONDS);
-                    check("client 2 hoat dong ngay sau khi client 1 thoat (5 -> 101)", "101".equals(kq2));
+                    check("client 2 nhan ngay 1101 cho chuoi 13 da gui truoc khi client 1 exit",
+                            kq2.contains("Kết quả: 1101"));
                 } finally {
                     pool.shutdownNow();
                 }
@@ -122,9 +121,7 @@ public class TestDe1 {
 
             // 3. Server van song sau khi client ngat dot ngot khong gui exit
             try (Socket cDotNgot = new Socket("127.0.0.1", port)) {
-                BufferedReader in = new BufferedReader(
-                        new InputStreamReader(cDotNgot.getInputStream(), StandardCharsets.UTF_8));
-                in.readLine(); // READY -> dong ngay
+                // Ket noi roi dong ngay
             }
             try (Socket c3 = new Socket("127.0.0.1", port)) {
                 c3.setSoTimeout(3000);
@@ -132,10 +129,9 @@ public class TestDe1 {
                         new InputStreamReader(c3.getInputStream(), StandardCharsets.UTF_8));
                 PrintWriter out3 = new PrintWriter(
                         new OutputStreamWriter(c3.getOutputStream(), StandardCharsets.UTF_8), true);
-                check("server van phuc vu client 3 sau khi moi client truoc da thoat",
-                        BinaryServer.READY_SIGNAL.equals(in3.readLine()));
                 out3.println("15");
-                check("client 3 nhan 1111 cho 15", "1111".equals(in3.readLine()));
+                check("server van phuc vu client 3 sau khi moi client truoc da thoat (15 -> 1111)",
+                        "1111".equals(in3.readLine()));
                 out3.println("exit");
             }
         }
